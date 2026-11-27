@@ -40,3 +40,10 @@ def test_split_one_per_line_apa_joins_wrapped_lines():
 def test_reference_without_doi():
     r = parse_reference("Doe, A. (2019). A book without DOI. Kathmandu: Example Press.")
     assert r.doi is None and r.title == "A book without DOI"
+
+
+def test_same_surname_across_scripts():
+    from srot.normalize import same_name
+    assert same_name("शर्मा", "Sharma") and same_name("गुरुङ", "Gurung") and same_name("भण्डारी", "Bhandari")
+    assert same_name("श्रेष्ठ", "Shrestha") and same_name("LeCun", "LeCun")
+    assert not same_name("शर्मा", "Thapa") and not same_name("Smith", "LeCun")

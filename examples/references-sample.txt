@@ -1,0 +1,7 @@
+LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436–444. https://doi.org/10.1038/nature14539
+
+Smith, J. (2015). Neural networks for flood forecasting in Nepal. Journal of Hydrology, 4, 1–9. https://doi.org/10.1038/nature14539
+
+Doe, A. (2023). A study that does not exist. Journal of Examples, 1, 1–2. https://doi.org/10.5555/does-not-exist
+
+अधिकारी, क. (२०७५). नेपालको विपद् व्यवस्थापन. काठमाडौं: उदाहरण प्रकाशन।
