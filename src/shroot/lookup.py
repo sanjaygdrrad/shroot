@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 from typing import Protocol
 
-USER_AGENT = "shroot/0.1 (+https://github.com/sanjaygdrrad/shroot)"
+USER_AGENT = "shroot/0.2 (+https://github.com/sanjaygdrrad/shroot)"
 
 
 class LookupUnavailable(Exception):

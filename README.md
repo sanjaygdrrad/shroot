@@ -4,7 +4,11 @@
 
 Shroot helps students at Nepali universities (Bachelor's, Master's, MPhil and PhD) check **their own** thesis or report **before submission**: are the references real, and is the writing properly quoted, paraphrased and cited?
 
-> **Status:** early (v0.1). The **reference checker** works from the command line; a browser version is next.
+### **[→ Try it free in your browser](https://sanjaygdrrad.github.io/shroot/)** &nbsp; [![CI](https://github.com/sanjaygdrrad/shroot/actions/workflows/ci.yml/badge.svg)](https://github.com/sanjaygdrrad/shroot/actions/workflows/ci.yml)
+
+Choose **नेपाली पेपर** or **English paper**. The whole interface, the messages and the text matching follow your choice. No account, no upload. It works on a phone.
+
+> **Status:** v0.2. Reference checker and similarity check against your own sources, in the browser and from the command line.
 
 ## Principles
 1. **Help, don't police.** Results show students how to fix problems: quote, paraphrase or cite.
@@ -16,12 +20,12 @@ Shroot helps students at Nepali universities (Bachelor's, Master's, MPhil and Ph
 ## Planned features
 | # | Feature | Status |
 |---|---|---|
-| 1 | **Reference checker:** does every cited paper exist? Does the DOI belong to the paper cited? (Catches references invented by AI tools.) | ✅ v0.1 (command line) |
-| 2 | Similarity check against the student's own sources | 📋 planned |
+| 1 | **Reference checker:** does every cited paper exist? Does the DOI belong to the paper cited? (Catches references invented by AI tools.) | ✅ web + command line |
+| 2 | **Similarity check against the student's own sources:** copied or lightly changed passages, side by side | ✅ web |
 | 3 | Similarity check against open sources (Wikipedia, open-access abstracts) | 📋 planned |
 | 4 | Citation-style help (APA and styles used by Nepali universities) | 📋 planned |
-| 5 | Guidance on disclosing AI use | 📋 planned |
-| 6 | Nepali-language interface | 📋 planned |
+| 5 | Guidance on disclosing AI use | ✅ web |
+| 6 | Nepali-language interface | ✅ web |
 
 See [docs/PLAN.md](docs/PLAN.md).
 
@@ -50,6 +54,33 @@ Built for Nepali theses:
 - **Author names across scripts** match: शर्मा = Sharma, गुरुङ = Gurung, श्रेष्ठ = Shrestha.
 
 Try it with `examples/references-sample.txt`. The tests use saved records, so they run offline. `10.5555/...` DOIs are Crossref's reserved example prefix, never real papers.
+
+## Similarity check (web app, tab 2)
+Add your draft and the sources you used (paste text, or open a **.docx**, **.pdf** or **.txt** file: files are read on your device and never uploaded).
+
+- Finds runs of 5+ words (4+ in Nepali) that also appear in a source, and keeps them together when only a word or two was changed.
+- Shows each passage **side by side** with the source, and what to do: quote and cite, or rewrite and cite.
+- Text **in quotation marks** is counted separately: quoting with a citation is fine.
+- The **reference list** at the end ("References", "Bibliography", "सन्दर्भ सामग्री", "सन्दर्भ सूची") is skipped.
+- **Nepali:** vowel-length spelling changes (सूचना/सुचना, दीर्घ/दिर्घ), chandrabindu/anusvara, zero-width characters and Devanagari digits don't hide a copy. Text typed in **Preeti/Kantipur** fonts is detected, with a prompt to convert it to Unicode first.
+
+## How is this different from Turnitin?
+| | Turnitin | Shroot |
+|---|---|---|
+| Compares with | A huge private database of web pages, journals and past student papers | The sources **you add** (open sources planned) |
+| Checks that references are real | No | **Yes**, every DOI against Crossref and OpenAlex |
+| Nepali | Limited | Built for it: Devanagari, Bikram Sambat, spelling variants, Preeti detection |
+| "AI-written %" | Yes | **No**, on purpose (see principle 2) |
+| Cost and privacy | Paid by institutions; papers stored | Free; nothing uploaded or stored |
+
+Shroot is a self-check to get ready for submission, not a replacement for your university's official check.
+
+## Run the web app locally
+```bash
+python scripts/build_web.py
+python -m http.server -d _site 8000      # then open http://localhost:8000
+```
+The page loads the Shroot Python package into the browser with [Pyodide](https://pyodide.org), so the web app and the tests run the same code. `.github/workflows/pages.yml` tests and publishes it to GitHub Pages on every push to `main`.
 
 ---
 Built by [Sanzay Bhandari](https://sanzay.com.np) · MIT licence
