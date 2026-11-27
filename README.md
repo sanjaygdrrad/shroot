@@ -8,7 +8,19 @@ Shroot helps students at Nepali universities (Bachelor's, Master's, MPhil and Ph
 
 Choose **नेपाली पेपर** or **English paper**. The whole interface, the messages and the text matching follow your choice. No account, no upload. It works on a phone.
 
-> **Status:** v0.2. Reference checker and similarity check against your own sources, in the browser and from the command line.
+> **Status:** v0.3. **Whole-paper report**: open your thesis (.docx or .pdf) and get one report covering references, citations, similarity and quotations.
+
+## Whole-paper report (web app, ★ tab)
+Open your paper or paste it. Shroot finds the reference list itself and gives one printable report (save it as a PDF for your supervisor):
+
+| Section | What it shows |
+|---|---|
+| **Summary** | Similarity %, reference problems, citation issues, share of text in quotation marks |
+| **1 · Similarity** | Passages too close to the **abstracts of the works you cite** (fetched automatically from OpenAlex and Crossref), plus any full-text sources you add, side by side |
+| **2 · References** | Every reference checked: invented DOIs, DOIs of other papers, wrong years, missing DOIs |
+| **3 · Citations** | Cited in the text but missing from the reference list; listed but never cited; years that don't match. Reads APA/Harvard, narrative ("Sharma (2021)"), numbered ([1]) and Nepali citations ((शर्मा, २०७८)) |
+
+Phase 2 (planned) adds web-wide matching and a shared database of past theses for institutions.
 
 ## Principles
 1. **Help, don't police.** Results show students how to fix problems: quote, paraphrase or cite.
