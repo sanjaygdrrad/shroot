@@ -11,6 +11,8 @@
 
   let lang = 'en';
   let py = null;
+  const loc = () => (lang === 'ne' ? 'ne-NP-u-nu-deva' : 'en');
+  const digits = (x) => (lang === 'ne' ? String(x).replace(/\d/g, (d) => '०१२३४५६७८९'[d]) : String(x));
   const t = (k, o) => fmt(STR[lang][k] || STR.en[k] || k, o || {});
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
                   set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
@@ -29,11 +31,11 @@
     $$('[data-tp]').forEach((el) => { el.placeholder = t(el.dataset.tp); });
     $('#ai-guide').innerHTML = t('ai_guide');
     $('#scope').innerHTML = t('scope');
-    $$('.source').forEach(labelSource);
+    $$('.sources-list').forEach((l) => $$('.source', l).forEach((x, i) => labelSource(x, i)));
     if (!py && !$('#loading').dataset.failed) $('#loading').textContent = t('loading');
     if ($('#loading').dataset.failed) $('#loading').textContent = t('load_failed');
     if (push) { store.set('shroot-mode', lang); history.replaceState(null, '', '#' + lang); }
-    $('#refs-out').hidden = true; $('#sim-out').hidden = true;     // results are in the old language
+    $('#refs-out').hidden = true; $('#sim-out').hidden = true; $('#paper-out').hidden = true;   // results are in the old language
   }
   $$('input[name=mode]').forEach((r) => r.addEventListener('change', () => setMode(r.value, true)));
 
@@ -66,7 +68,7 @@
       }));
       py.runPython('import sys, json\nsys.path.insert(0, "/home/pyodide")\nimport shroot.portal as portal');
       $('#loading').hidden = true;
-      $('#refs-run').disabled = false; $('#sim-run').disabled = false;
+      $('#refs-run').disabled = false; $('#sim-run').disabled = false; $('#paper-run').disabled = false;
       document.documentElement.dataset.ready = '1';
     } catch (e) {
       py = null;
@@ -109,6 +111,18 @@
     await Promise.all(Array.from({ length: Math.min(n, tasks.length) }, worker));
   }
 
+  async function lookupRefs(plan, onProgress) {
+    const dois = {}, searches = {}, tasks = [];
+    plan.forEach((r) => {
+      if (r.doi && !(r.doi in dois)) { dois[r.doi] = undefined; tasks.push(() => fetchDoi(r.doi).then((v) => { dois[r.doi] = v; }, () => { delete dois[r.doi]; })); }
+      else if (r.query && !(r.query in searches)) { searches[r.query] = undefined; tasks.push(() => fetchSearch(r.query).then((v) => { searches[r.query] = v; })); }
+    });
+    onProgress(0, tasks.length);
+    await pool(tasks, 3, (d) => onProgress(d, tasks.length));
+    Object.keys(dois).forEach((k) => { if (dois[k] === undefined) delete dois[k]; });
+    return { dois, searches };
+  }
+
   $('#refs-example').addEventListener('click', () => { $('#refs-text').value = EX[lang].refs; $('#refs-text').focus(); });
   $('#refs-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -117,36 +131,31 @@
     const plan = call('plan_refs', { text }).refs;
     if (!plan.length) { out.hidden = false; out.innerHTML = '<p class="warn">' + esc(t('refs_none')) + '</p>'; return; }
     btn.disabled = true; btn.textContent = t('refs_wait');
-    const dois = {}, searches = {};
-    const tasks = [];
-    plan.forEach((r) => {
-      if (r.doi && !(r.doi in dois)) { dois[r.doi] = undefined; tasks.push(() => fetchDoi(r.doi).then((v) => { dois[r.doi] = v; }, () => { delete dois[r.doi]; })); }
-      else if (r.query && !(r.query in searches)) { searches[r.query] = undefined; tasks.push(() => fetchSearch(r.query).then((v) => { searches[r.query] = v; })); }
-    });
-    prog.hidden = false; prog.textContent = t('refs_progress', { done: 0, total: tasks.length });
-    await pool(tasks, 3, (d) => { prog.textContent = t('refs_progress', { done: d, total: tasks.length }); });
-    Object.keys(dois).forEach((k) => { if (dois[k] === undefined) delete dois[k]; });
+    prog.hidden = false;
+    const { dois, searches } = await lookupRefs(plan, (d, n) => { prog.textContent = t('refs_progress', { done: digits(d), total: digits(n) }); });
     try { renderRefs(call('check_refs', { text, dois, searches, lang })); }
     finally { prog.hidden = true; btn.disabled = false; btn.textContent = t('refs_run'); }
   });
 
   function renderRefs(r) {
     const out = $('#refs-out');
+    out.hidden = false;
+    out.innerHTML = '<h2>' + esc(t('refs_summary', { n: digits(r.results.length) })) + '</h2>' + refsHTML(r);
+    out.focus({ preventScroll: true }); out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function refsHTML(r) {
     const order = ['doi_mismatch', 'doi_not_found', 'check_details', 'unchecked', 'found_without_doi', 'not_found_online', 'could_not_read', 'verified'];
     const chips = order.filter((s) => r.counts[s]).map((s) =>
-      '<span class="count s-' + s + '">' + r.icons[s] + ' ' + esc(r.labels[s]) + ': <b>' + r.counts[s] + '</b></span>').join('');
+      '<span class="count s-' + s + '">' + r.icons[s] + ' ' + esc(r.labels[s]) + ': <b>' + digits(r.counts[s]) + '</b></span>').join('');
     const items = r.results.map((x, i) => {
       const links = x.links.length ? '<p class="links">' + esc(t('search_in')) + ' ' + x.links.map((l) =>
         '<a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.name) + ' ↗</a>').join(' · ') + '</p>' : '';
       const doi = x.status === 'found_without_doi' && x.found_doi
         ? '<p class="links"><a href="https://doi.org/' + esc(x.found_doi) + '" target="_blank" rel="noopener">https://doi.org/' + esc(x.found_doi) + ' ↗</a></p>' : '';
-      return '<li class="ref s-' + x.status + '"><div class="ref-head"><span class="num">' + (i + 1) + '</span><span class="badge">' + x.icon + ' ' + esc(x.label) + '</span></div>' +
+      return '<li class="ref s-' + x.status + '"><div class="ref-head"><span class="num">' + digits(i + 1) + '</span><span class="badge">' + x.icon + ' ' + esc(x.label) + '</span></div>' +
         '<p class="raw">' + esc(x.raw) + '</p><p class="msg">' + esc(x.message) + '</p>' + doi + links + '</li>';
     }).join('');
-    out.hidden = false;
-    out.innerHTML = '<h2>' + esc(t('refs_summary', { n: r.results.length })) + '</h2><div class="counts">' + chips + '</div>' +
-      '<ol class="refs">' + items + '</ol><p class="note">' + esc(t('refs_note')) + '</p>';
-    out.focus({ preventScroll: true }); out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return '<div class="counts">' + chips + '</div><ol class="refs">' + items + '</ol><p class="note">' + esc(t('refs_note')) + '</p>';
   }
 
   // ---------- files (read on the device) ----------
@@ -186,31 +195,37 @@
     }
     return pages.join('\n\n');
   }
+  // Reads a file into a text box; returns true when it worked.
+  async function readFileInto(f, textarea, warn) {
+    const name = f.name.toLowerCase();
+    warn.hidden = false; warn.classList.remove('bad'); warn.textContent = t('reading_file');
+    try {
+      let text;
+      if (name.endsWith('.docx')) text = await readDocx(await f.arrayBuffer());
+      else if (name.endsWith('.pdf')) text = await readPdf(await f.arrayBuffer());
+      else if (/\.(txt|md|text)$/.test(name) || f.type.startsWith('text/')) text = await f.text();
+      else { warn.classList.add('bad'); warn.textContent = t('file_unsupported'); return false; }
+      textarea.value = text.trim();
+      textarea.dispatchEvent(new Event('input'));
+      if (name.endsWith('.pdf')) warn.textContent = t('pdf_note'); else warn.hidden = true;
+      const nameBox = textarea.closest('.source') && $('.src-name', textarea.closest('.source'));
+      if (nameBox && !nameBox.value) nameBox.value = f.name.replace(/\.[^.]+$/, '');
+      return true;
+    } catch (e) {
+      console.error(e); warn.classList.add('bad'); warn.textContent = t('file_failed');
+      return false;
+    }
+  }
   function wireFile(input, textarea, warn) {
     input.addEventListener('change', async () => {
       const f = input.files[0]; if (!f) return;
-      const name = f.name.toLowerCase();
-      warn.hidden = false; warn.classList.remove('bad'); warn.textContent = t('reading_file');
-      try {
-        let text;
-        if (name.endsWith('.docx')) text = await readDocx(await f.arrayBuffer());
-        else if (name.endsWith('.pdf')) text = await readPdf(await f.arrayBuffer());
-        else if (/\.(txt|md|text)$/.test(name) || f.type.startsWith('text/')) text = await f.text();
-        else { warn.classList.add('bad'); warn.textContent = t('file_unsupported'); return; }
-        textarea.value = text.trim();
-        textarea.dispatchEvent(new Event('input'));
-        if (name.endsWith('.pdf')) warn.textContent = t('pdf_note'); else warn.hidden = true;
-        const nameBox = textarea.closest('.source') && $('.src-name', textarea.closest('.source'));
-        if (nameBox && !nameBox.value) nameBox.value = f.name.replace(/\.[^.]+$/, '');
-      } catch (e) {
-        console.error(e); warn.classList.add('bad'); warn.textContent = t('file_failed');
-      } finally { input.value = ''; }
+      try { await readFileInto(f, textarea, warn); } finally { input.value = ''; }
     });
   }
 
   // ---------- 2 · Similarity ----------
   function labelSource(el, i) {
-    const n = (i == null ? $$('.source').indexOf(el) : i) + 1;
+    const n = (i == null ? $$('.source', el.parentNode).indexOf(el) : i) + 1;
     const name = $('.src-name', el), text = $('.src-text', el);
     name.placeholder = t('source_name'); text.placeholder = t('source_ph');
     name.setAttribute('aria-label', t('source_n', { n }) + ': ' + t('source_name'));
@@ -218,19 +233,20 @@
     $$('[data-t]', el).forEach((x) => { x.textContent = t(x.dataset.t); });
     el.dataset.color = (n - 1) % 6;
   }
-  function addSource(name, text) {
-    if ($$('.source').length >= MAX_SOURCES) return null;
+  function addSource(name, text, list, addBtn) {
+    list = list || $('#sources'); addBtn = addBtn || $('#add-source');
+    if ($$('.source', list).length >= MAX_SOURCES) return null;
     const el = $('#source-tpl').content.firstElementChild.cloneNode(true);
-    $('#sources').appendChild(el);
+    list.appendChild(el);
     $('.src-name', el).value = name || ''; $('.src-text', el).value = text || '';
     wireFile($('.src-file', el), $('.src-text', el), $('.warn', el));
     $('.remove', el).addEventListener('click', () => {
-      if ($$('.source').length > 1) el.remove(); else { $('.src-name', el).value = ''; $('.src-text', el).value = ''; }
-      $$('.source').forEach((s, i) => labelSource(s, i));
-      $('#add-source').hidden = false;
+      if ($$('.source', list).length > 1) el.remove(); else { $('.src-name', el).value = ''; $('.src-text', el).value = ''; }
+      $$('.source', list).forEach((x, i) => labelSource(x, i));
+      addBtn.hidden = false;
     });
     labelSource(el);
-    $('#add-source').hidden = $$('.source').length >= MAX_SOURCES;
+    addBtn.hidden = $$('.source', list).length >= MAX_SOURCES;
     return el;
   }
   $('#add-source').addEventListener('click', () => { const el = addSource(); if (el) $('.src-name', el).focus(); });
@@ -248,7 +264,7 @@
     e.preventDefault();
     if (!py) return;
     const draft = $('#draft').value;
-    const sources = $$('.source').map((el, i) => ({ name: $('.src-name', el).value.trim() || t('source_n', { n: i + 1 }), text: $('.src-text', el).value }))
+    const sources = $$('.source', $('#sources')).map((el, i) => ({ name: $('.src-name', el).value.trim() || t('source_n', { n: i + 1 }), text: $('.src-text', el).value }))
       .filter((s) => s.text.trim());
     const out = $('#sim-out');
     if (!draft.trim() || !sources.length) { out.hidden = false; out.innerHTML = '<p class="warn">' + esc(t('sim_need')) + '</p>'; return; }
@@ -257,48 +273,184 @@
 
   function renderSim(r, sources) {
     const out = $('#sim-out');
+    out.hidden = false;
+    out.innerHTML = simHTML(r, sources, false);
+    out.focus({ preventScroll: true }); out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  const pct = (v) => (Math.round(v * 10) / 10).toLocaleString(loc()) + '%';
+  function simHTML(r, sources, inReport) {
+    const pid = inReport ? 'rp' : 'p';
     const warn = r.legacy_font.draft || r.legacy_font.sources.some(Boolean)
       ? '<p class="warn bad">' + esc(t('legacy_font')) + '</p>' : '';
-    const pct = (v) => (Math.round(v * 10) / 10).toLocaleString(lang === 'ne' ? 'ne-NP' : 'en') + '%';
     let head;
     if (!r.passages.length) {
       head = '<div class="verdict ok"><strong>' + esc(t('sim_zero')) + '</strong><small>' + esc(t('sim_zero_sub')) + '</small></div>';
     } else {
       head = '<div class="verdict ' + (r.percent > 0 ? 'warn' : 'ok') + '"><span class="big">' + pct(r.percent) + '</span> ' + esc(t('sim_big')) +
         (r.percent_quoted > 0 ? '<small>+ ' + pct(r.percent_quoted) + ' ' + esc(t('sim_big_q')) + '</small>' : '') +
-        '<small>' + esc(t('words_checked', { n: r.words.toLocaleString(lang === 'ne' ? 'ne-NP' : 'en') })) + '</small></div>' +
+        '<small>' + esc(t('words_checked', { n: r.words.toLocaleString(loc()) })) + '</small></div>' +
         '<p class="note">' + esc(t('sim_percent_rule')) + '</p>';
     }
     const bars = r.per_source.map((s, i) =>
-      '<li class="c' + (i % 6) + '"><span class="sname">' + esc(s.name) + '</span><span class="bar"><span style="width:' + Math.min(100, s.percent + s.percent_quoted) + '%"></span></span><span class="sval">' + pct(s.percent) +
+      '<li class="c' + (i % 6) + '"><span class="sname">' + esc(s.name) + (s.kind === 'abstract' ? ' <small>(' + esc(t('kind_abstract')) + ')</small>' : '') + '</span><span class="bar"><span style="width:' + Math.min(100, s.percent + s.percent_quoted) + '%"></span></span><span class="sval">' + pct(s.percent) +
       (s.percent_quoted ? ' <small>(+' + pct(s.percent_quoted) + ' “ ”)</small>' : '') + '</span></li>').join('');
     const text = r.segments.map((s) => {
       if (s.skipped) return '<span class="skipped">' + esc(s.text) + '</span>';
       if (s.passage == null) return esc(s.text);
-      return '<a href="#p' + s.passage + '" class="hl c' + (s.source % 6) + (s.quoted ? ' quoted' : '') + '" title="' + esc(t('sim_matches', { source: sources[s.source].name })) + '">' + esc(s.text) + '</a>';
+      return '<a href="#' + pid + s.passage + '" class="hl c' + (s.source % 6) + (s.quoted ? ' quoted' : '') + '" title="' + esc(t('sim_matches', { source: sources[s.source].name })) + '">' + esc(s.text) + '</a>';
     }).join('');
     const list = r.passages.map((p, i) =>
-      '<li id="p' + i + '" class="passage c' + (p.source % 6) + (p.quoted ? ' quoted' : '') + '" tabindex="-1">' +
-      '<p class="p-head"><b>' + esc(t('sim_matches', { source: sources[p.source].name })) + '</b> · ' + esc(t('sim_words', { n: p.words })) + '</p>' +
+      '<li id="' + pid + i + '" class="passage c' + (p.source % 6) + (p.quoted ? ' quoted' : '') + '" tabindex="-1">' +
+      '<p class="p-head"><b>' + esc(t('sim_matches', { source: sources[p.source].name })) + '</b> · ' + esc(t('sim_words', { n: digits(p.words) })) + '</p>' +
       '<div class="side"><div><span class="side-l">' + esc(t('sim_your')) + '</span><p>' + esc(p.draft_text) + '</p></div>' +
       '<div><span class="side-l">' + esc(t('sim_source')) + '</span><p>' + esc(p.source_text) + '</p></div></div>' +
       '<p class="advice">' + (p.quoted ? '✓ ' + esc(t('sim_quoted_ok')) : '✎ ' + esc(t('sim_fix'))) + '</p></li>').join('');
-    out.hidden = false;
-    out.innerHTML = warn + head +
+    const textBlock = '<p class="legend">' + esc(t('sim_legend')) + '</p><div class="draft-view">' + text + '</div>';
+    return warn + (inReport ? '' : head) +
       (r.passages.length ? '<h3>' + esc(t('sim_by_source')) + '</h3><ul class="bars">' + bars + '</ul>' : '') +
-      '<h3>' + esc(t('sim_your_text')) + '</h3><p class="legend">' + esc(t('sim_legend')) + '</p><div class="draft-view">' + text + '</div>' +
+      (inReport ? '<details class="textview"><summary>' + esc(t('show_text')) + '</summary>' + textBlock + '</details>'
+                : '<h3>' + esc(t('sim_your_text')) + '</h3>' + textBlock) +
       (r.passages.length ? '<h3>' + esc(t('sim_passages')) + '</h3><ol class="passages">' + list + '</ol>' : '');
-    out.focus({ preventScroll: true }); out.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
-  $('#sim-out').addEventListener('click', (e) => {
+  document.addEventListener('click', (e) => {
     const a = e.target.closest('a.hl'); if (!a) return;
     e.preventDefault();
-    const li = $(a.getAttribute('href')); if (li) { li.scrollIntoView({ behavior: 'smooth', block: 'center' }); li.focus({ preventScroll: true }); }
+    const li = $(a.getAttribute('href'), a.closest('.out')); if (li) { li.scrollIntoView({ behavior: 'smooth', block: 'center' }); li.focus({ preventScroll: true }); }
   });
+
+  // ---------- ★ · Whole paper ----------
+  const paperText = $('#paper-text'), paperWarn = $('#paper-warn'), fileLabel = $('#paper-file-name');
+  async function openPaper(f) {
+    if (await readFileInto(f, paperText, paperWarn)) {
+      fileLabel.hidden = false; fileLabel.textContent = '✓ ' + f.name;
+      $('#paper-out').hidden = true;
+    }
+  }
+  $('#paper-file').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; if (f) await openPaper(f); e.target.value = '';
+  });
+  const drop = $('#paper-drop');
+  ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openPaper(f); });
+  paperText.addEventListener('input', () => { if (!paperText.value) fileLabel.hidden = true; });
+  $('#paper-add-source').addEventListener('click', () => {
+    const el = addSource('', '', $('#paper-sources'), $('#paper-add-source')); if (el) $('.src-name', el).focus();
+  });
+  $('#paper-example').addEventListener('click', () => {
+    paperText.value = EX[lang].paper; fileLabel.hidden = true; paperWarn.hidden = true;
+    paperText.closest('details').open = true; paperText.focus();
+  });
+
+  let stepProgress = {};
+  function steps(list, current, progress) {
+    const el = $('#paper-steps'); el.hidden = false;
+    if (current === 0) stepProgress = {};
+    if (progress) stepProgress[current] = { done: digits(progress.done), total: digits(progress.total) };
+    el.innerHTML = list.map((k, i) => '<li class="' + (i < current ? 'done' : i === current ? 'now' : '') + '">' +
+      (i < current ? '✓ ' : i === current ? '◌ ' : '') + esc(t(k, stepProgress[i] || {})) + '</li>').join('');
+  }
+  const STEPS = ['step_read', 'step_refs', 'step_abs', 'step_cmp'];
+  const nextFrame = () => new Promise((ok) => setTimeout(ok, 30));
+
+  async function fetchWorks(dois) {
+    const works = {};
+    const list = Array.from(new Set(dois.filter(Boolean).map((d) => d.toLowerCase())));
+    for (let i = 0; i < list.length; i += 40) {
+      const chunk = list.slice(i, i + 40).map((d) => encodeURIComponent(d)).join('|');
+      try {
+        const r = await getJSON('https://api.openalex.org/works?per-page=50&select=doi,abstract_inverted_index&filter=doi:' + chunk);
+        ((r.data && r.data.results) || []).forEach((w) => { if (w.doi) works[w.doi.toLowerCase().replace('https://doi.org/', '')] = w; });
+      } catch (e) { /* abstracts are a bonus: carry on without them */ }
+    }
+    return works;
+  }
+
+  $('#paper-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!py) return;
+    const text = paperText.value, out = $('#paper-out'), btn = $('#paper-run');
+    if (!text.trim()) { paperWarn.hidden = false; paperWarn.classList.add('bad'); paperWarn.textContent = t('paper_need'); return; }
+    btn.disabled = true; out.hidden = true;
+    try {
+      steps(STEPS, 0); await nextFrame();
+      const plan = call('plan_paper', { text });
+      steps(STEPS, 1, { done: 0, total: plan.refs.length });
+      const { dois, searches } = await lookupRefs(plan.refs, (d, n) => steps(STEPS, 1, { done: d, total: n }));
+      steps(STEPS, 2);
+      const found = Object.keys(dois);
+      Object.values(searches).forEach((s) => (s && s.crossref || []).forEach((it) => found.push(it.DOI)));
+      const works = await fetchWorks(found);
+      steps(STEPS, 3); await nextFrame();
+      const extra = $$('.source', $('#paper-sources')).map((el, i) => ({ name: $('.src-name', el).value.trim() || t('source_n', { n: i + 1 }), text: $('.src-text', el).value }))
+        .filter((s) => s.text.trim());
+      const rep = call('paper_report', { text, dois, searches, works, extra_sources: extra, lang });
+      steps(STEPS, 4);
+      renderReport(rep, fileLabel.hidden ? '' : fileLabel.textContent.replace('✓ ', ''));
+    } catch (err) {
+      console.error(err); paperWarn.hidden = false; paperWarn.classList.add('bad'); paperWarn.textContent = t('load_failed');
+    } finally { btn.disabled = false; }
+  });
+
+  function renderReport(r, fileName) {
+    const out = $('#paper-out');
+    const sim = r.similarity, refs = r.references, c = r.citations;
+    const sources = sim.per_source;
+    const problems = ['doi_mismatch', 'doi_not_found', 'check_details'].reduce((n, k) => n + (refs.counts[k] || 0), 0);
+    const citeIssues = c.missing.length + c.year_mismatch.length + c.uncited.length;
+    const date = new Date().toLocaleDateString(lang === 'ne' ? 'ne-NP-u-nu-deva' : 'en-GB', { year: 'numeric', month: 'long', day: 'numeric' });
+    const num = (n) => Number(n).toLocaleString(loc());
+    const card = (cls, big, label, sub) => '<div class="sum ' + cls + '"><span class="sum-big">' + big + '</span><span class="sum-l">' + esc(label) + '</span><span class="sum-s">' + esc(sub) + '</span></div>';
+    const nAbs = r.abstracts_compared, nYours = sources.length - nAbs;
+
+    let html = '<div class="rep-head"><div><p class="rep-kicker">स्रोत · Shroot</p><h2>' + esc(t('rep_title')) + '</h2>' +
+      (fileName ? '<p class="rep-file">' + esc(fileName) + '</p>' : '') +
+      '<p class="rep-meta">' + esc(t('rep_meta', { words: num(r.words), date })) + '</p></div>' +
+      '<button type="button" class="chip print" id="rep-print">🖨 ' + esc(t('rep_print')) + '</button></div>';
+
+    html += '<div class="summary">' +
+      card(sim.percent >= 15 ? 'bad' : sim.percent > 0 ? 'warn' : 'ok', pct(sim.percent), t('card_sim'), t(sources.length === 1 ? 'card_sim_sub1' : 'card_sim_sub', { n: num(sources.length) })) +
+      (r.has_reference_list ? card(problems ? 'bad' : 'ok', num(problems), t('card_refs'), t('card_refs_sub', { n: num(refs.results.length) })) : '') +
+      (r.has_reference_list ? card(citeIssues ? 'warn' : 'ok', num(citeIssues), t('card_cites'), t('card_cites_sub', { n: num(c.citations) })) : '') +
+      card(r.quotation_share > 25 ? 'warn' : 'ok', pct(r.quotation_share), t('card_quotes'), t('card_quotes_sub')) +
+      '</div>';
+    if (!r.has_reference_list) html += '<p class="warn bad">' + esc(t('no_ref_list')) + '</p>';
+
+    // 1 · similarity
+    html += '<section class="rep-sec"><h2>' + esc(t('sec_sim')) + '</h2><p class="note">' +
+      esc(t('sim_scope', { a: num(nAbs), b: nYours ? t('sim_scope_b', { m: num(nYours) }) : '' })) + ' ' + esc(t('sim_percent_rule')) + '</p>' +
+      (sim.passages.length ? simHTML(sim, sources, true) : '<div class="verdict ok"><strong>' + esc(t('sim_zero')) + '</strong></div>' + simHTML(sim, sources, true)) +
+      '</section>';
+
+    if (r.has_reference_list) {
+      // 2 · references
+      html += '<section class="rep-sec"><h2>' + esc(t('sec_refs')) + '</h2>' + refsHTML(refs) + '</section>';
+      // 3 · citations
+      const li = (items) => '<ul class="cite-list">' + items.join('') + '</ul>';
+      let ch = '';
+      if (c.style === 'numbered') ch += '<p class="note">' + esc(t('cites_numbered')) + '</p>';
+      if (!c.citations) ch += '<p class="warn">' + esc(t('cites_none')) + '</p>';
+      if (c.missing.length) ch += '<h3 class="bad-h">' + esc(t('cites_missing_h')) + '</h3>' + li(c.missing.map((m) => '<li><q>' + esc(m.text) + '</q></li>'));
+      if (c.year_mismatch.length) ch += '<h3 class="warn-h">' + esc(t('cites_year_h')) + '</h3>' + li(c.year_mismatch.map((m) => '<li><q>' + esc(m.text) + '</q>: ' + esc(t('cites_year_item', { years: m.ref_years.map(digits).join(', ') })) + '</li>'));
+      if (c.uncited.length) ch += '<h3 class="warn-h">' + esc(t('cites_uncited_h')) + '</h3>' + li(c.uncited.map((u) => '<li>' + esc(u.raw) + '</li>'));
+      if (c.maybe_missing && c.maybe_missing.length) ch += '<h3>' + esc(t('cites_maybe_h')) + '</h3>' + li(c.maybe_missing.map((m) => '<li><q>' + esc(m.text) + '</q></li>'));
+      if (c.citations && !c.missing.length && !c.year_mismatch.length && !c.uncited.length) ch = '<div class="verdict ok"><strong>✓ ' + esc(t('cites_ok')) + '</strong></div>' + ch;
+      html += '<section class="rep-sec"><h2>' + esc(t('sec_cites')) + '</h2>' + ch + '</section>';
+    }
+    html += '<section class="rep-sec about"><h2>' + esc(t('sec_about')) + '</h2><p>' + esc(t('about_report')) + '</p><p class="note">https://sanjaygdrrad.github.io/shroot/</p></section>';
+
+    out.hidden = false; out.innerHTML = html;
+    $('#rep-print').addEventListener('click', () => {
+      $$('details.textview', out).forEach((d) => { d.open = true; });
+      window.print();
+    });
+    out.focus({ preventScroll: true }); out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
   // ---------- start ----------
   const fromHash = location.hash.replace('#', '');
   addSource();
+  addSource('', '', $('#paper-sources'), $('#paper-add-source'));
   setMode(fromHash === 'ne' || fromHash === 'en' ? fromHash : (store.get('shroot-mode') || 'en'), false);
   if (!$$('input[name=mode]').some((r) => r.checked)) $$('input[name=mode]')[1].checked = true;
   if (typeof loadPyodide === 'function') boot();

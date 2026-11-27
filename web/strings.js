@@ -78,6 +78,37 @@ window.SHROOT_STR = {
         <li>Replace your university's official check or your supervisor's judgement</li>
       </ul></div>`,
     foot: 'Shroot is free and open source (MIT). Made in Nepal by <a href="https://sanzay.com.np" target="_blank" rel="noopener">Sanzay Bhandari</a>. Found a mistake? <a href="https://github.com/sanjaygdrrad/shroot/issues" target="_blank" rel="noopener">Tell us on GitHub</a>.',
+    tab_paper: 'Whole paper',
+    paper_h: 'Check your whole paper',
+    paper_help: 'Open your thesis, report or article, or paste it. You get one report: references, citations, similarity with the works you cite, and quotations.',
+    drop: 'Choose your paper (.docx, .pdf or .txt)',
+    drop_sub: 'or drop it here. It is read on your device, never uploaded.',
+    paper_or_paste: '…or paste the full text',
+    extra_h: 'Add sources yourself (optional)',
+    extra_help: 'Shroot already compares your paper with the abstracts of the works you cite. Add the full text of key sources for a deeper check.',
+    paper_run: 'Check my paper', paper_need: 'Choose your paper or paste its text first.',
+    step_read: 'Reading your paper', step_refs: 'Checking references ({done} of {total})', step_abs: 'Getting abstracts of the works you cite',
+    step_cmp: 'Comparing and writing the report', step_done: 'Done',
+    no_ref_list: 'No reference list found, so references and citations were not checked. Put a heading such as "References" or "Bibliography" on its own line before the list.',
+    rep_title: 'Shroot report', rep_print: 'Save as PDF / print',
+    rep_meta: '{words} words checked · {date} · English paper',
+    card_sim: 'Similarity', card_sim_sub: 'with {n} sources', card_sim_sub1: 'with 1 source',
+    card_refs: 'Reference problems', card_refs_sub: 'of {n} references',
+    card_cites: 'Citation issues', card_cites_sub: '{n} in-text citations',
+    card_quotes: 'Quotations', card_quotes_sub: 'of your text is in quotation marks',
+    sec_sim: '1 · Similarity', sec_refs: '2 · References', sec_cites: '3 · Citations', sec_about: 'About this report',
+    sim_scope: 'Compared with the abstracts of {a} works you cite{b}. Shroot does not search the whole web or other theses, so a low number is not a guarantee.',
+    sim_scope_b: ', and with {m} sources you added',
+    kind_abstract: 'abstract', show_text: 'Show your text with highlights',
+    cites_ok: 'Every in-text citation matches an entry in the reference list.',
+    cites_missing_h: 'Cited in the text, but not in the reference list',
+    cites_maybe_h: 'These look like citations, but may not be: please check',
+    cites_year_h: 'The year differs from the reference list',
+    cites_year_item: 'the reference list has {years}',
+    cites_uncited_h: 'In the reference list, but never cited in the text',
+    cites_numbered: 'Your paper uses numbered citations ([1], [2]…).',
+    cites_none: 'No in-text citations were found. Shroot reads APA/Harvard style, e.g. (Sharma, 2021) or Sharma (2021), and numbered style, e.g. [1].',
+    about_report: 'Made on your device by Shroot, a free and open-source self-check. It helps you find and fix problems before you submit. It is not an official plagiarism decision.',
     scope_h: "What Shroot can and can't do",
     source_n: 'Source {n}',
   },
@@ -160,6 +191,37 @@ window.SHROOT_STR = {
         <li>विश्वविद्यालयको आधिकारिक जाँच वा सुपरिवेक्षकको मूल्याङ्कनको ठाउँ लिन</li>
       </ul></div>`,
     foot: 'स्रोत निःशुल्क र खुला स्रोत (MIT) हो। नेपालमा <a href="https://sanzay.com.np" target="_blank" rel="noopener">सन्जय भण्डारी</a>द्वारा निर्मित। गल्ती भेट्नुभयो? <a href="https://github.com/sanjaygdrrad/shroot/issues" target="_blank" rel="noopener">GitHub मा भन्नुहोस्</a>।',
+    tab_paper: 'पूरा पेपर',
+    paper_h: 'आफ्नो पूरा पेपर जाँच्नुहोस्',
+    paper_help: 'आफ्नो शोधपत्र, प्रतिवेदन वा लेख खोल्नुहोस् वा टाँस्नुहोस्। एउटै प्रतिवेदनमा पाउनुहुन्छ: सन्दर्भ, उद्धरण, उल्लेख गरिएका लेखसँगको समानता, र उद्धृत अंश।',
+    drop: 'आफ्नो पेपर छान्नुहोस् (.docx, .pdf वा .txt)',
+    drop_sub: 'वा यहाँ ल्याएर छोड्नुहोस्। फाइल तपाईंकै उपकरणमा पढिन्छ, अपलोड हुँदैन।',
+    paper_or_paste: '…वा पूरा पाठ टाँस्नुहोस्',
+    extra_h: 'आफैं स्रोत थप्नुहोस् (ऐच्छिक)',
+    extra_help: 'तपाईंले उल्लेख गरेका लेखका सारांशसँग स्रोतले आफैं तुलना गर्छ। अझ गहिरो जाँचका लागि मुख्य स्रोतको पूरा पाठ थप्नुहोस्।',
+    paper_run: 'मेरो पेपर जाँच्नुहोस्', paper_need: 'पहिले आफ्नो पेपर छान्नुहोस् वा पाठ टाँस्नुहोस्।',
+    step_read: 'पेपर पढ्दै', step_refs: 'सन्दर्भ जाँच्दै ({total} मध्ये {done})', step_abs: 'उल्लेख गरिएका लेखका सारांश ल्याउँदै',
+    step_cmp: 'तुलना गर्दै र प्रतिवेदन तयार पार्दै', step_done: 'सकियो',
+    no_ref_list: 'सन्दर्भ सूची भेटिएन, त्यसैले सन्दर्भ र उद्धरण जाँचिएनन्। सूचीअघि छुट्टै लाइनमा "सन्दर्भ सामग्री" वा "References" जस्तो शीर्षक राख्नुहोस्।',
+    rep_title: 'स्रोत प्रतिवेदन', rep_print: 'PDF मा सुरक्षित / प्रिन्ट गर्नुहोस्',
+    rep_meta: '{words} शब्द जाँचियो · {date} · नेपाली पेपर',
+    card_sim: 'समानता', card_sim_sub: '{n} स्रोतसँग', card_sim_sub1: '१ स्रोतसँग',
+    card_refs: 'सन्दर्भमा समस्या', card_refs_sub: '{n} सन्दर्भमध्ये',
+    card_cites: 'उद्धरणमा समस्या', card_cites_sub: 'पाठभित्र {n} उद्धरण',
+    card_quotes: 'उद्धृत अंश', card_quotes_sub: 'पाठ उद्धरण चिह्नभित्र छ',
+    sec_sim: '१ · समानता', sec_refs: '२ · सन्दर्भ', sec_cites: '३ · उद्धरण', sec_about: 'यो प्रतिवेदनबारे',
+    sim_scope: 'तपाईंले उल्लेख गरेका {a} लेखका सारांश{b}सँग तुलना गरियो। स्रोतले पूरा इन्टरनेट वा अरूका शोधपत्र खोज्दैन, त्यसैले कम प्रतिशत आउनु ग्यारेन्टी होइन।',
+    sim_scope_b: ' र तपाईंले थपेका {m} स्रोत',
+    kind_abstract: 'सारांश', show_text: 'रङ लगाइएको आफ्नो पाठ हेर्नुहोस्',
+    cites_ok: 'पाठभित्रका सबै उद्धरण सन्दर्भ सूचीसँग मिल्छन्।',
+    cites_missing_h: 'पाठमा उल्लेख छ, तर सन्दर्भ सूचीमा छैन',
+    cites_maybe_h: 'यी उद्धरण जस्ता देखिन्छन्, तर नहुन पनि सक्छन्: जाँच्नुहोस्',
+    cites_year_h: 'सन्दर्भ सूचीसँग वर्ष मिलेन',
+    cites_year_item: 'सन्दर्भ सूचीमा {years} छ',
+    cites_uncited_h: 'सन्दर्भ सूचीमा छ, तर पाठमा कतै उल्लेख छैन',
+    cites_numbered: 'तपाईंको पेपरमा अंकित उद्धरण ([1], [2]…) प्रयोग भएको छ।',
+    cites_none: 'पाठभित्र कुनै उद्धरण भेटिएन। स्रोतले APA/Harvard शैली, जस्तै (शर्मा, २०७८) वा शर्मा (२०७८), र अंकित शैली, जस्तै [1], पढ्छ।',
+    about_report: 'निःशुल्क र खुला स्रोतको आत्म-जाँच उपकरण "स्रोत" ले तपाईंकै उपकरणमा तयार पारेको। यसले बुझाउनुअघि समस्या पत्ता लगाएर सच्याउन मद्दत गर्छ। यो चोरी (plagiarism) सम्बन्धी आधिकारिक निर्णय होइन।',
     scope_h: 'स्रोतले के गर्न सक्छ, के सक्दैन',
     source_n: 'स्रोत {n}',
   },
@@ -169,6 +231,28 @@ window.SHROOT_STR = {
 // 10.5555 is Crossref's reserved example prefix, so those DOIs are never real.
 window.SHROOT_EXAMPLES = {
   en: {
+    paper: `Community radio and flood warnings in the Tarai
+
+1. Introduction
+Floods affect thousands of households in the Tarai every monsoon (Sharma & Gurung, 2021). Early warning works best when people trust the messenger, and community radio remains the most trusted channel in rural Nepal (Khadka, 2020).
+
+2. Literature review
+New forecasting tools are changing early warning. Deep learning allows computational models that are composed of multiple processing layers to learn representations of data with multiple levels of abstraction (LeCun et al., 2015). Smith (2015) applied neural networks to flood forecasting in Nepal. As one review puts it, "warnings only save lives when people understand them and know what to do" (Gurung, 2020).
+
+3. Method
+I interviewed 40 households in two wards of Bardiya and asked how they first heard about the 2021 flood.
+
+References
+
+Gurung, P. (2020). Early warning in Nepal: A review. Example Journal, 3, 1–12.
+
+LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436–444. https://doi.org/10.1038/nature14539
+
+Sharma, R., & Gurung, P. (2021). Floods in the Tarai. Example Journal of Nepal, 2, 5–9. https://doi.org/10.5555/does-not-exist
+
+Smith, J. (2015). Neural networks for flood forecasting in Nepal. Journal of Hydrology, 4, 1–9. https://doi.org/10.1038/nature14539
+
+Wagle, T. (2017). Radio in rural Nepal. Kathmandu: Example Publications.`,
     refs: `LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436–444. https://doi.org/10.1038/nature14539
 
 Smith, J. (2015). Neural networks for flood forecasting in Nepal. Journal of Hydrology, 4, 1–9. https://doi.org/10.1038/nature14539
@@ -192,6 +276,26 @@ Gurung, P. (2020). Early warning in Nepal: A review. Example Journal, 3, 1–12.
     ],
   },
   ne: {
+    paper: `तराईमा बाढी पूर्वसूचना र सामुदायिक रेडियो
+
+१. परिचय
+तराईमा हरेक वर्ष बाढीले हजारौं घरपरिवार प्रभावित हुन्छन् (शर्मा, २०७८)। समुदायमा आधारित पूर्वसुचना प्रणालीले ज्यान बचाउन मद्दत गर्छ र गाउँमा सामुदायिक रेडियो नै सबैभन्दा भरपर्दो माध्यम बनेको छ (खड्का, २०७७)।
+
+२. साहित्य समीक्षा
+नयाँ प्रविधिले पूर्वानुमानलाई बदलिरहेको छ। लेकुन र अन्य (२०७२) ले डिप लर्निङको व्याख्या गरेका छन्। एक अध्ययनका अनुसार, "मानिसले सूचना बुझे र के गर्ने थाहा पाए मात्र पूर्वसूचनाले ज्यान बचाउँछ" (गुरुङ, २०७६)।
+
+३. अध्ययन विधि
+बर्दियाका दुई वडाका ४० घरपरिवारसँग २०७८ को बाढीबारे पहिलो सूचना कसरी पाए भनेर अन्तर्वार्ता लिइयो।
+
+सन्दर्भ सामग्री
+
+गुरुङ, प. (२०७७). नेपालमा पूर्वसूचना: एक समीक्षा। उदाहरण पत्रिका, ३, १–१२।
+
+लेकुन, या., बेन्जियो, यो., र हिन्टन, जे. (२०७२). Deep learning. Nature, 521(7553), 436–444. https://doi.org/10.1038/nature14539
+
+शर्मा, र. (२०७८). तराईमा बाढी। उदाहरण पत्रिका, २, ५–९। https://doi.org/10.5555/does-not-exist
+
+वाग्ले, त. (२०७४). ग्रामीण नेपालमा रेडियो। काठमाडौं: उदाहरण प्रकाशन।`,
     refs: `लेकुन, या., बेन्जियो, यो., र हिन्टन, जे. (२०७२). Deep learning. Nature, 521(7553), 436–444. https://doi.org/10.1038/nature14539
 
 शर्मा, र. (२०७२). नेपालमा बाढी पूर्वानुमानका लागि न्युरल नेटवर्क। जलविज्ञान पत्रिका, ४, १–९। https://doi.org/10.1038/nature14539
