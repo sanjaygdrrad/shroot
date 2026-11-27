@@ -50,13 +50,44 @@
   <p id="loading" class="loading" role="status" data-t="loading">Getting the checker ready… The first visit takes a moment.</p>
 
   <nav class="tabs" role="tablist" aria-label="Checks">
-    <button role="tab" id="tab-refs" aria-controls="panel-refs" aria-selected="true"><span class="n">1</span> <span data-t="tab_refs">References</span></button>
+    <button role="tab" id="tab-paper" aria-controls="panel-paper" aria-selected="true"><span class="n">★</span> <span data-t="tab_paper">Whole paper</span></button>
+    <button role="tab" id="tab-refs" aria-controls="panel-refs" aria-selected="false" tabindex="-1"><span class="n">1</span> <span data-t="tab_refs">References</span></button>
     <button role="tab" id="tab-sim" aria-controls="panel-sim" aria-selected="false" tabindex="-1"><span class="n">2</span> <span data-t="tab_sim">Compare with my sources</span></button>
     <button role="tab" id="tab-ai" aria-controls="panel-ai" aria-selected="false" tabindex="-1"><span class="n">3</span> <span data-t="tab_ai">Using AI honestly</span></button>
   </nav>
 
+  <!-- ★ · Whole paper -->
+  <section id="panel-paper" role="tabpanel" aria-labelledby="tab-paper" class="panel">
+    <form id="paper-form" class="card">
+      <h2 data-t="paper_h">Check your whole paper</h2>
+      <p class="help" data-t="paper_help">Open your thesis, report or article, or paste it. You get one report: references, citations, similarity with the works you cite, and quotations.</p>
+      <div class="row-btns"><button type="button" class="chip" id="paper-example" data-t="example">Try an example</button></div>
+      <label class="drop" id="paper-drop">
+        <input type="file" id="paper-file" accept=".docx,.pdf,.txt,.md">
+        <span class="drop-icon" aria-hidden="true">📄</span>
+        <span class="drop-main" data-t="drop">Choose your paper (.docx, .pdf or .txt)</span>
+        <span class="drop-sub" data-t="drop_sub">or drop it here. It is read on your device, never uploaded.</span>
+        <span class="drop-file" id="paper-file-name" hidden></span>
+      </label>
+      <p class="warn" id="paper-warn" hidden></p>
+      <details class="paste">
+        <summary data-t="paper_or_paste">…or paste the full text</summary>
+        <textarea id="paper-text" rows="10" aria-label="Full text of your paper"></textarea>
+      </details>
+      <details class="extra">
+        <summary data-t="extra_h">Add sources yourself (optional)</summary>
+        <p class="hint" data-t="extra_help">Shroot already compares your paper with the abstracts of the works you cite. Add the full text of key sources for a deeper check.</p>
+        <div id="paper-sources" class="sources-list"></div>
+        <button type="button" class="chip add" id="paper-add-source" data-t="add_source">+ Add another source</button>
+      </details>
+      <button class="run" id="paper-run" disabled data-t="paper_run">Check my paper</button>
+      <ol class="steps" id="paper-steps" hidden aria-live="polite"></ol>
+    </form>
+    <div id="paper-out" class="out report" hidden tabindex="-1"></div>
+  </section>
+
   <!-- 1 · References -->
-  <section id="panel-refs" role="tabpanel" aria-labelledby="tab-refs" class="panel">
+  <section id="panel-refs" role="tabpanel" aria-labelledby="tab-refs" class="panel" hidden>
     <form id="refs-form" class="card">
       <h2 data-t="refs_h">Are all your references real?</h2>
       <p class="help" data-t="refs_help">Paste your whole reference list. Shroot checks each one: does the DOI exist, and does it belong to the paper you cited? AI tools often invent references that look real.</p>
@@ -88,7 +119,7 @@
       </div>
 
       <h3 class="sources-h" data-t="sources_h">Your sources</h3>
-      <div id="sources"></div>
+      <div id="sources" class="sources-list"></div>
       <button type="button" class="chip add" id="add-source" data-t="add_source">+ Add another source</button>
 
       <button class="run" id="sim-run" disabled data-t="sim_run">Compare</button>
