@@ -1,4 +1,4 @@
-# Srot (स्रोत): project brief
+# Shroot (स्रोत): project brief
 
 *"Know your sources, cite them right."* A free self-check tool for university writing in Nepal.
 

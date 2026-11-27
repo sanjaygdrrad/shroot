@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "srot"
+name = "shroot"
 version = "0.1.0"
 description = "Free self-check for university writing in Nepal: verify references, check quoting and citation."
 readme = "README.md"
@@ -16,10 +16,10 @@ keywords = ["nepal", "university", "thesis", "references", "citations", "plagiar
 dev = ["pytest>=8"]
 
 [project.scripts]
-srot = "srot.cli:main"
+shroot = "shroot.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/sanjaygdrrad/srot"
+Homepage = "https://github.com/sanjaygdrrad/shroot"
 
 [tool.setuptools.packages.find]
 where = ["src"]

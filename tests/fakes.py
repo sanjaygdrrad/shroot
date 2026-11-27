@@ -3,7 +3,7 @@
 `10.1038/nature14539` is real (LeCun, Bengio & Hinton, "Deep learning", Nature 2015).
 Every `10.5555/...` DOI is synthetic: 10.5555 is Crossref's prefix reserved for examples.
 """
-from srot.lookup import LookupUnavailable
+from shroot.lookup import LookupUnavailable
 
 RECORDS = {
     "10.1038/nature14539": {"doi": "10.1038/nature14539", "title": "Deep learning", "year": 2015,

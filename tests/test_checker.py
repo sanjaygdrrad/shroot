@@ -1,8 +1,8 @@
 from fakes import FakeLookup
 
-from srot.checker import (CHECK_DETAILS, DOI_MISMATCH, DOI_NOT_FOUND, FOUND_NO_DOI, NOT_FOUND, UNCHECKED, VERIFIED,
+from shroot.checker import (CHECK_DETAILS, DOI_MISMATCH, DOI_NOT_FOUND, FOUND_NO_DOI, NOT_FOUND, UNCHECKED, VERIFIED,
                           check_reference, title_similarity, to_markdown, check_references)
-from srot.references import parse_reference, parse_references
+from shroot.references import parse_reference, parse_references
 
 LECUN = "LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436–444. https://doi.org/10.1038/nature14539"
 

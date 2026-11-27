@@ -101,11 +101,11 @@ def to_markdown(checks: list[Check]) -> str:
     for c in checks:
         counts[c.status] = counts.get(c.status, 0) + 1
     summary = " · ".join(f"{ICON[s]} {LABEL[s]}: {n}" for s, n in counts.items())
-    out = ["# Srot: reference check", "", f"**{len(checks)} references.** {summary}", "",
+    out = ["# Shroot: reference check", "", f"**{len(checks)} references.** {summary}", "",
            "| # | Reference | Result | What to do |", "|---|---|---|---|"]
     for i, c in enumerate(checks, 1):
         raw = c.ref.raw if len(c.ref.raw) <= 110 else c.ref.raw[:107] + "…"
         out.append(f"| {i} | {raw.replace('|', '/')} | {ICON[c.status]} {LABEL[c.status]} | {c.message.replace('|', '/')} |")
-    out += ["", "_Srot checks references against Crossref, the global DOI registry. A reference that isn't found is not "
+    out += ["", "_Shroot checks references against Crossref, the global DOI registry. A reference that isn't found is not "
             "necessarily fake: books, reports and many Nepali-language sources aren't registered there._", ""]
     return "\n".join(out)

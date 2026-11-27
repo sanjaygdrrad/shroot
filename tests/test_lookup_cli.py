@@ -4,9 +4,9 @@ import urllib.error
 import pytest
 from fakes import FakeLookup
 
-import srot.cli as cli
-import srot.lookup as lookup
-from srot.lookup import CrossrefLookup, LookupUnavailable, record_from_crossref
+import shroot.cli as cli
+import shroot.lookup as lookup
+from shroot.lookup import CrossrefLookup, LookupUnavailable, record_from_crossref
 
 
 def test_record_from_crossref():

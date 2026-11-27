@@ -1,4 +1,4 @@
-from srot.references import clean_doi, parse_reference, parse_references, split_entries
+from shroot.references import clean_doi, parse_reference, parse_references, split_entries
 
 LECUN = "LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436–444. https://doi.org/10.1038/nature14539"
 
@@ -43,7 +43,7 @@ def test_reference_without_doi():
 
 
 def test_same_surname_across_scripts():
-    from srot.normalize import same_name
+    from shroot.normalize import same_name
     assert same_name("शर्मा", "Sharma") and same_name("गुरुङ", "Gurung") and same_name("भण्डारी", "Bhandari")
     assert same_name("श्रेष्ठ", "Shrestha") and same_name("LeCun", "LeCun")
     assert not same_name("शर्मा", "Thapa") and not same_name("Smith", "LeCun")

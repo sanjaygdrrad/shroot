@@ -1,5 +1,5 @@
-import srot
+import shroot
 
 
 def test_version():
-    assert srot.__version__.count(".") == 2
+    assert shroot.__version__.count(".") == 2
