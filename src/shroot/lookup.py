@@ -1,5 +1,6 @@
 """Where references are looked up. Crossref is the free, global DOI registry
-(including Nepali journals on NepJOL). Lookups are behind a small interface so
+(including Nepali journals on NepJOL); OpenAlex
+adds repositories and works without a DOI. Lookups are behind a small interface so
 tests can use saved records and the browser version can use its own fetch."""
 from __future__ import annotations
 
@@ -33,6 +34,41 @@ def record_from_crossref(item: dict) -> dict:
     }
 
 
+def record_from_openalex(item: dict) -> dict:
+    """OpenAlex gives full author names; keep the last word as the family name."""
+    doi = (item.get("doi") or "").lower().replace("https://doi.org/", "")
+    names = [((a.get("author") or {}).get("display_name") or "") for a in item.get("authorships", [])]
+    return {
+        "doi": doi,
+        "title": item.get("display_name") or item.get("title") or "",
+        "year": item.get("publication_year"),
+        "authors": [n.split()[-1] if n.split() else "" for n in names],
+        "container": ((item.get("primary_location") or {}).get("source") or {}).get("display_name") or "",
+    }
+
+
+class PrefetchedLookup:
+    """Answers fetched beforehand (the browser version fetches with JavaScript, then checks in Python).
+
+    dois:     {doi: crossref record or None}; None means "not registered" (HTTP 404)
+    searches: {query: [records]}
+    A question that wasn't answered (network error) raises LookupUnavailable.
+    """
+
+    def __init__(self, dois: dict | None = None, searches: dict | None = None, error: str = "no connection"):
+        self.dois, self.searches, self.error = dois or {}, searches or {}, error
+
+    def by_doi(self, doi: str) -> dict | None:
+        if doi not in self.dois:
+            raise LookupUnavailable(self.error)
+        return self.dois[doi]
+
+    def search(self, query: str) -> list[dict]:
+        if query not in self.searches:
+            raise LookupUnavailable(self.error)
+        return self.searches[query]
+
+
 class CrossrefLookup:
     BASE = "https://api.crossref.org"
 
@@ -59,4 +95,11 @@ class CrossrefLookup:
         q = urllib.parse.urlencode({"query.bibliographic": query, "rows": 3,
                                     "select": "DOI,title,author,issued,container-title"})
         data = self._get(f"{self.BASE}/works?{q}") or {}
-        return [record_from_crossref(i) for i in data.get("message", {}).get("items", [])]
+        found = [record_from_crossref(i) for i in data.get("message", {}).get("items", [])]
+        try:                                   # OpenAlex also covers repositories and works without a DOI
+            q2 = urllib.parse.urlencode({"search": query, "per-page": 3})
+            more = self._get(f"https://api.openalex.org/works?{q2}") or {}
+            found += [record_from_openalex(i) for i in more.get("results", [])]
+        except LookupUnavailable:
+            pass
+        return found

@@ -41,3 +41,21 @@ def test_cli_checks_a_file(monkeypatch, tmp_path, capsys):
 def test_cli_missing_file_is_a_clear_error(capsys, tmp_path):
     assert cli.main(["refs", str(tmp_path / "nope.txt")]) == 2
     assert "file not found" in capsys.readouterr().err
+
+
+def test_openalex_record_keeps_family_names():
+    from shroot.lookup import record_from_openalex
+    rec = record_from_openalex({"doi": "https://doi.org/10.1038/NATURE14539", "display_name": "Deep learning",
+                                "publication_year": 2015,
+                                "authorships": [{"author": {"display_name": "Yann LeCun"}}, {"author": {"display_name": "Geoffrey E. Hinton"}}]})
+    assert rec == {"doi": "10.1038/nature14539", "title": "Deep learning", "year": 2015,
+                   "authors": ["LeCun", "Hinton"], "container": ""}
+
+
+def test_prefetched_lookup_answers_and_unanswered_questions():
+    import pytest
+    from shroot.lookup import LookupUnavailable, PrefetchedLookup
+    look = PrefetchedLookup(dois={"10.1/a": None, "10.1/b": {"title": "B"}}, searches={"q": []})
+    assert look.by_doi("10.1/a") is None and look.by_doi("10.1/b") == {"title": "B"} and look.search("q") == []
+    with pytest.raises(LookupUnavailable):
+        look.by_doi("10.1/c")

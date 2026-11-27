@@ -47,3 +47,10 @@ def test_same_surname_across_scripts():
     assert same_name("शर्मा", "Sharma") and same_name("गुरुङ", "Gurung") and same_name("भण्डारी", "Bhandari")
     assert same_name("श्रेष्ठ", "Shrestha") and same_name("LeCun", "LeCun")
     assert not same_name("शर्मा", "Thapa") and not same_name("Smith", "LeCun")
+
+
+def test_nepali_title_ending_with_danda():
+    for raw in ("अधिकारी, क. (२०७५). नेपालको विपद् व्यवस्थापन। काठमाडौं: उदाहरण प्रकाशन।",
+                "अधिकारी, क. (२०७५)। नेपालको विपद् व्यवस्थापन। काठमाडौं: उदाहरण प्रकाशन।"):
+        r = parse_reference(raw)
+        assert r.title == "नेपालको विपद् व्यवस्थापन" and r.year_ad == 2018 and r.first_author == "अधिकारी"

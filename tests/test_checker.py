@@ -58,3 +58,13 @@ def test_title_similarity_handles_subtitles_and_case():
 def test_markdown_report():
     md = to_markdown(check_references(parse_references(LECUN + "\n\nDoe, A. (2023). X. J, 1. https://doi.org/10.5555/nope"), FakeLookup()))
     assert "2 references" in md and "✅ Verified" in md and "❌ DOI not registered" in md
+
+
+def test_messages_in_nepali():
+    from shroot.checker import TEXT
+    c = check_reference(parse_reference("Doe, A. (2023). A study that does not exist. J, 1. https://doi.org/10.5555/nope"),
+                        FakeLookup(), lang="ne")
+    assert c.status == DOI_NOT_FOUND and "दर्ता छैन" in c.message and "10.5555/nope" in c.message
+    c = check_reference(parse_reference(LECUN.replace("(2015)", "(2011)")), FakeLookup(), lang="ne")
+    assert c.status == CHECK_DETAILS and "वर्ष फरक छ (दर्ता: 2015)" in c.message
+    assert set(TEXT["en"]) == set(TEXT["ne"])          # every message translated

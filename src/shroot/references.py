@@ -79,9 +79,10 @@ def parse_reference(raw: str) -> Reference:
     ref.first_author = first or None
 
     # APA: Authors. (Year). Title. Source...  → title is the sentence right after "(Year)."
-    tm = re.search(r"\(\d{4}[a-z]?(?:,[^)]*)?\)\.?\s*(.+?)(?:\.\s+(?=[A-Zऀ-ॿ])|\?\s+|$)", text)
+    # Nepali references often end sentences with a danda (।) instead of a full stop.
+    tm = re.search(r"\(\d{4}[a-z]?(?:,[^)]*)?\)\s*[.।]?\s*(.+?)(?:[.।]\s+(?=[A-Zऀ-ॿ])|।|\?\s+|$)", text)
     if tm:
-        ref.title = tm.group(1).strip(" .") or None
+        ref.title = tm.group(1).strip(" .।") or None
     return ref
 
 
