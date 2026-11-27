@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shroot · स्रोत: free thesis self-check</title>
+<meta name="description" content="Free, private self-check for students in Nepal: check that every reference is real and compare your thesis with your sources. Nepali and English. Runs in your browser.">
+<meta property="og:title" content="Shroot · स्रोत: free thesis self-check">
+<meta property="og:description" content="Check your references and compare your writing with your sources before you submit. Nepali and English. Free, private, open source.">
+<meta name="theme-color" content="#0e5e52">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e5e52'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fbf8f1' font-family='sans-serif'%3E%E0%A4%B8%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Martel:wght@600;800&family=Mukta:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main" data-t="skip">Skip to the checker</a>
+
+<header class="top">
+  <div class="wrap">
+    <p class="brand"><span class="mark" aria-hidden="true">स</span> Shroot <span class="ne" lang="ne">स्रोत</span></p>
+    <a class="gh" href="https://github.com/sanjaygdrrad/shroot" target="_blank" rel="noopener" data-t="source_code">Open source ↗</a>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <section class="hero">
+    <h1 data-t="h1">Check your thesis before you submit it.</h1>
+    <p class="lede" data-t="lede">Free for every student in Nepal, from Bachelor's to PhD. Find invented or wrong references, and passages too close to your sources, so you can fix them in time.</p>
+  </section>
+
+  <section class="mode" aria-labelledby="mode-q">
+    <h2 id="mode-q" class="mode-q" data-t="mode_q">What language is your paper in?</h2>
+    <div class="mode-cards" role="radiogroup" aria-labelledby="mode-q">
+      <label class="mode-card">
+        <input type="radio" name="mode" value="ne">
+        <span class="mode-name" lang="ne">नेपाली पेपर</span>
+        <span class="mode-sub" lang="ne">नेपालीमा लेखिएको शोधपत्र, प्रतिवेदन वा लेख · निर्देशन नेपालीमा</span>
+      </label>
+      <label class="mode-card">
+        <input type="radio" name="mode" value="en">
+        <span class="mode-name">English paper</span>
+        <span class="mode-sub">Thesis, report or article written in English · instructions in English</span>
+      </label>
+    </div>
+    <p class="privacy" data-t="privacy">🔒 Your writing stays on your device. Nothing is uploaded or stored. Only reference titles and DOIs are sent to Crossref and OpenAlex (free public databases) to look them up.</p>
+  </section>
+
+  <p id="loading" class="loading" role="status" data-t="loading">Getting the checker ready… The first visit takes a moment.</p>
+
+  <nav class="tabs" role="tablist" aria-label="Checks">
+    <button role="tab" id="tab-refs" aria-controls="panel-refs" aria-selected="true"><span class="n">1</span> <span data-t="tab_refs">References</span></button>
+    <button role="tab" id="tab-sim" aria-controls="panel-sim" aria-selected="false" tabindex="-1"><span class="n">2</span> <span data-t="tab_sim">Compare with my sources</span></button>
+    <button role="tab" id="tab-ai" aria-controls="panel-ai" aria-selected="false" tabindex="-1"><span class="n">3</span> <span data-t="tab_ai">Using AI honestly</span></button>
+  </nav>
+
+  <!-- 1 · References -->
+  <section id="panel-refs" role="tabpanel" aria-labelledby="tab-refs" class="panel">
+    <form id="refs-form" class="card">
+      <h2 data-t="refs_h">Are all your references real?</h2>
+      <p class="help" data-t="refs_help">Paste your whole reference list. Shroot checks each one: does the DOI exist, and does it belong to the paper you cited? AI tools often invent references that look real.</p>
+      <div class="row-btns"><button type="button" class="chip" id="refs-example" data-t="example">Try an example</button></div>
+      <label class="lbl" for="refs-text" data-t="refs_lbl">Your reference list</label>
+      <textarea id="refs-text" rows="10" spellcheck="false" data-tp="refs_ph" placeholder="Sharma, R. (2021). Title of the article. Journal Name, 12(2), 1–10. https://doi.org/…"></textarea>
+      <span class="hint" data-t="refs_hint">APA style works best. One reference per line or separated by blank lines. Bikram Sambat years (२०७८) and Devanagari names are understood.</span>
+      <button class="run" id="refs-run" disabled data-t="refs_run">Check references</button>
+      <p id="refs-progress" class="progress" role="status" hidden></p>
+    </form>
+    <div id="refs-out" class="out" hidden tabindex="-1"></div>
+  </section>
+
+  <!-- 2 · Similarity -->
+  <section id="panel-sim" role="tabpanel" aria-labelledby="tab-sim" class="panel" hidden>
+    <form id="sim-form" class="card">
+      <h2 data-t="sim_h">Is your writing too close to your sources?</h2>
+      <p class="help" data-t="sim_help">Add your draft and the articles, books or web pages you used. Shroot highlights passages that are copied or only lightly changed, so you can quote and cite them, or rewrite them in your own words.</p>
+      <div class="row-btns"><button type="button" class="chip" id="sim-example" data-t="example">Try an example</button></div>
+
+      <div class="field">
+        <div class="field-head">
+          <label class="lbl" for="draft" data-t="draft_lbl">Your draft</label>
+          <label class="file-btn"><input type="file" id="draft-file" accept=".txt,.md,.docx,.pdf"><span data-t="open_file">Open a file</span></label>
+        </div>
+        <textarea id="draft" rows="10" data-tp="draft_ph" placeholder="Paste your thesis, chapter or report…"></textarea>
+        <span class="hint" data-t="file_hint">Word (.docx), PDF or text files. Files are read on your device, never uploaded. Your reference list is skipped automatically.</span>
+        <p class="warn" id="draft-warn" hidden></p>
+      </div>
+
+      <h3 class="sources-h" data-t="sources_h">Your sources</h3>
+      <div id="sources"></div>
+      <button type="button" class="chip add" id="add-source" data-t="add_source">+ Add another source</button>
+
+      <button class="run" id="sim-run" disabled data-t="sim_run">Compare</button>
+    </form>
+    <div id="sim-out" class="out" hidden tabindex="-1"></div>
+  </section>
+
+  <!-- 3 · AI guidance -->
+  <section id="panel-ai" role="tabpanel" aria-labelledby="tab-ai" class="panel" hidden>
+    <div class="card prose" id="ai-guide"></div>
+  </section>
+
+  <section class="scope">
+    <h2 data-t="scope_h">What Shroot can and can't do</h2>
+    <div class="scope-grid" id="scope"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p data-t="foot">Shroot is free and open source (MIT). Made in Nepal by <a href="https://sanzay.com.np" target="_blank" rel="noopener">Sanzay Bhandari</a>. Found a mistake? <a href="https://github.com/sanjaygdrrad/shroot/issues" target="_blank" rel="noopener">Tell us on GitHub</a>.</p>
+  </div>
+</footer>
+
+<template id="source-tpl">
+  <div class="source">
+    <div class="field-head">
+      <input type="text" class="src-name" aria-label="Source name">
+      <label class="file-btn"><input type="file" class="src-file" accept=".txt,.md,.docx,.pdf"><span data-t="open_file">Open a file</span></label>
+      <button type="button" class="remove" data-t="remove">Remove</button>
+    </div>
+    <textarea class="src-text" rows="5" aria-label="Source text"></textarea>
+    <p class="warn" hidden></p>
+  </div>
+</template>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script src="strings.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

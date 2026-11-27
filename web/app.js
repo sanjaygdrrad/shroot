@@ -1,0 +1,306 @@
+// Shroot web app. The checks are the Shroot Python package, run in the browser with Pyodide.
+// JavaScript only draws the page, reads files and fetches reference records from Crossref and OpenAlex.
+(function () {
+  'use strict';
+  const STR = window.SHROOT_STR, EX = window.SHROOT_EXAMPLES;
+  const $ = (s, el) => (el || document).querySelector(s);
+  const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => (k in o ? o[k] : '{' + k + '}'));
+  const MAX_SOURCES = 12;
+
+  let lang = 'en';
+  let py = null;
+  const t = (k, o) => fmt(STR[lang][k] || STR.en[k] || k, o || {});
+  const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
+
+  // ---------- language / mode ----------
+  function setMode(m, push) {
+    lang = m === 'ne' ? 'ne' : 'en';
+    document.documentElement.lang = lang;
+    document.body.dataset.mode = lang;
+    $$('input[name=mode]').forEach((r) => { r.checked = r.value === lang; });
+    $$('[data-t]').forEach((el) => {
+      const v = STR[lang][el.dataset.t];
+      if (v == null) return;
+      if (/<[a-z]/.test(v)) el.innerHTML = v; else el.textContent = v;
+    });
+    $$('[data-tp]').forEach((el) => { el.placeholder = t(el.dataset.tp); });
+    $('#ai-guide').innerHTML = t('ai_guide');
+    $('#scope').innerHTML = t('scope');
+    $$('.source').forEach(labelSource);
+    if (!py && !$('#loading').dataset.failed) $('#loading').textContent = t('loading');
+    if ($('#loading').dataset.failed) $('#loading').textContent = t('load_failed');
+    if (push) { store.set('shroot-mode', lang); history.replaceState(null, '', '#' + lang); }
+    $('#refs-out').hidden = true; $('#sim-out').hidden = true;     // results are in the old language
+  }
+  $$('input[name=mode]').forEach((r) => r.addEventListener('change', () => setMode(r.value, true)));
+
+  // ---------- tabs ----------
+  const tabs = $$('[role=tab]');
+  function showTab(tab, focus) {
+    tabs.forEach((b) => {
+      const on = b === tab;
+      b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
+      $('#' + b.getAttribute('aria-controls')).hidden = !on;
+    });
+    if (focus) tab.focus();
+  }
+  tabs.forEach((b, i) => {
+    b.addEventListener('click', () => showTab(b));
+    b.addEventListener('keydown', (e) => {
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (d) { e.preventDefault(); showTab(tabs[(i + d + tabs.length) % tabs.length], true); }
+    });
+  });
+
+  // ---------- Python ----------
+  async function boot() {
+    try {
+      py = await loadPyodide();
+      const files = await (await fetch('py/manifest.json')).json();
+      py.FS.mkdirTree('/home/pyodide/shroot');
+      await Promise.all(files.map(async (f) => {
+        py.FS.writeFile('/home/pyodide/shroot/' + f, await (await fetch('py/shroot/' + f)).text());
+      }));
+      py.runPython('import sys, json\nsys.path.insert(0, "/home/pyodide")\nimport shroot.portal as portal');
+      $('#loading').hidden = true;
+      $('#refs-run').disabled = false; $('#sim-run').disabled = false;
+      document.documentElement.dataset.ready = '1';
+    } catch (e) {
+      py = null;
+      const l = $('#loading'); l.dataset.failed = '1'; l.textContent = t('load_failed'); l.classList.add('bad');
+      console.error(e);
+    }
+  }
+  function call(fn, args) {
+    py.globals.set('_args', py.toPy(args));
+    try { return JSON.parse(py.runPython('json.dumps(portal.' + fn + '(**_args), ensure_ascii=False)')); }
+    finally { py.globals.delete('_args'); }
+  }
+
+  // ---------- 1 · References ----------
+  async function getJSON(url) {
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 20000);
+    try {
+      const r = await fetch(url, { signal: ctl.signal, headers: { Accept: 'application/json' } });
+      if (r.status === 404) return { notFound: true };
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return { data: await r.json() };
+    } finally { clearTimeout(timer); }
+  }
+  const doiPath = (d) => d.split('/').map(encodeURIComponent).join('/');
+  async function fetchDoi(doi) {
+    const r = await getJSON('https://api.crossref.org/works/' + doiPath(doi));
+    return r.notFound ? null : r.data.message;
+  }
+  async function fetchSearch(q) {
+    const cr = getJSON('https://api.crossref.org/works?rows=3&select=DOI,title,author,issued,container-title&query.bibliographic=' + encodeURIComponent(q))
+      .then((r) => (r.data ? r.data.message.items : []), () => null);
+    const oa = getJSON('https://api.openalex.org/works?per-page=3&search=' + encodeURIComponent(q))
+      .then((r) => (r.data ? r.data.results : []), () => null);
+    const [crossref, openalex] = await Promise.all([cr, oa]);
+    return { crossref, openalex };
+  }
+  async function pool(tasks, n, onDone) {
+    let i = 0, done = 0;
+    async function worker() { while (i < tasks.length) { const k = i++; await tasks[k](); onDone(++done); } }
+    await Promise.all(Array.from({ length: Math.min(n, tasks.length) }, worker));
+  }
+
+  $('#refs-example').addEventListener('click', () => { $('#refs-text').value = EX[lang].refs; $('#refs-text').focus(); });
+  $('#refs-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!py) return;
+    const text = $('#refs-text').value, out = $('#refs-out'), prog = $('#refs-progress'), btn = $('#refs-run');
+    const plan = call('plan_refs', { text }).refs;
+    if (!plan.length) { out.hidden = false; out.innerHTML = '<p class="warn">' + esc(t('refs_none')) + '</p>'; return; }
+    btn.disabled = true; btn.textContent = t('refs_wait');
+    const dois = {}, searches = {};
+    const tasks = [];
+    plan.forEach((r) => {
+      if (r.doi && !(r.doi in dois)) { dois[r.doi] = undefined; tasks.push(() => fetchDoi(r.doi).then((v) => { dois[r.doi] = v; }, () => { delete dois[r.doi]; })); }
+      else if (r.query && !(r.query in searches)) { searches[r.query] = undefined; tasks.push(() => fetchSearch(r.query).then((v) => { searches[r.query] = v; })); }
+    });
+    prog.hidden = false; prog.textContent = t('refs_progress', { done: 0, total: tasks.length });
+    await pool(tasks, 3, (d) => { prog.textContent = t('refs_progress', { done: d, total: tasks.length }); });
+    Object.keys(dois).forEach((k) => { if (dois[k] === undefined) delete dois[k]; });
+    try { renderRefs(call('check_refs', { text, dois, searches, lang })); }
+    finally { prog.hidden = true; btn.disabled = false; btn.textContent = t('refs_run'); }
+  });
+
+  function renderRefs(r) {
+    const out = $('#refs-out');
+    const order = ['doi_mismatch', 'doi_not_found', 'check_details', 'unchecked', 'found_without_doi', 'not_found_online', 'could_not_read', 'verified'];
+    const chips = order.filter((s) => r.counts[s]).map((s) =>
+      '<span class="count s-' + s + '">' + r.icons[s] + ' ' + esc(r.labels[s]) + ': <b>' + r.counts[s] + '</b></span>').join('');
+    const items = r.results.map((x, i) => {
+      const links = x.links.length ? '<p class="links">' + esc(t('search_in')) + ' ' + x.links.map((l) =>
+        '<a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.name) + ' ↗</a>').join(' · ') + '</p>' : '';
+      const doi = x.status === 'found_without_doi' && x.found_doi
+        ? '<p class="links"><a href="https://doi.org/' + esc(x.found_doi) + '" target="_blank" rel="noopener">https://doi.org/' + esc(x.found_doi) + ' ↗</a></p>' : '';
+      return '<li class="ref s-' + x.status + '"><div class="ref-head"><span class="num">' + (i + 1) + '</span><span class="badge">' + x.icon + ' ' + esc(x.label) + '</span></div>' +
+        '<p class="raw">' + esc(x.raw) + '</p><p class="msg">' + esc(x.message) + '</p>' + doi + links + '</li>';
+    }).join('');
+    out.hidden = false;
+    out.innerHTML = '<h2>' + esc(t('refs_summary', { n: r.results.length })) + '</h2><div class="counts">' + chips + '</div>' +
+      '<ol class="refs">' + items + '</ol><p class="note">' + esc(t('refs_note')) + '</p>';
+    out.focus({ preventScroll: true }); out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ---------- files (read on the device) ----------
+  const libs = {};
+  function loadScript(src) {
+    return libs[src] || (libs[src] = new Promise((ok, fail) => {
+      const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { delete libs[src]; fail(new Error('load ' + src)); };
+      document.head.appendChild(s);
+    }));
+  }
+  async function readDocx(buf) {
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+    const zip = await window.JSZip.loadAsync(buf);
+    const xml = await zip.file('word/document.xml').async('string');
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    return Array.from(doc.getElementsByTagNameNS(W, 'p')).map((p) => {
+      let s = '';
+      p.querySelectorAll('*').forEach((n) => {
+        if (n.namespaceURI !== W) return;
+        if (n.localName === 't') s += n.textContent;
+        else if (n.localName === 'tab') s += '\t';
+        else if (n.localName === 'br') s += '\n';
+      });
+      return s;
+    }).join('\n');
+  }
+  async function readPdf(buf) {
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+    const lib = window.pdfjsLib;
+    lib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf = await lib.getDocument({ data: buf }).promise;
+    const pages = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const c = await (await pdf.getPage(i)).getTextContent();
+      pages.push(c.items.map((it) => it.str + (it.hasEOL ? '\n' : ' ')).join(''));
+    }
+    return pages.join('\n\n');
+  }
+  function wireFile(input, textarea, warn) {
+    input.addEventListener('change', async () => {
+      const f = input.files[0]; if (!f) return;
+      const name = f.name.toLowerCase();
+      warn.hidden = false; warn.classList.remove('bad'); warn.textContent = t('reading_file');
+      try {
+        let text;
+        if (name.endsWith('.docx')) text = await readDocx(await f.arrayBuffer());
+        else if (name.endsWith('.pdf')) text = await readPdf(await f.arrayBuffer());
+        else if (/\.(txt|md|text)$/.test(name) || f.type.startsWith('text/')) text = await f.text();
+        else { warn.classList.add('bad'); warn.textContent = t('file_unsupported'); return; }
+        textarea.value = text.trim();
+        textarea.dispatchEvent(new Event('input'));
+        if (name.endsWith('.pdf')) warn.textContent = t('pdf_note'); else warn.hidden = true;
+        const nameBox = textarea.closest('.source') && $('.src-name', textarea.closest('.source'));
+        if (nameBox && !nameBox.value) nameBox.value = f.name.replace(/\.[^.]+$/, '');
+      } catch (e) {
+        console.error(e); warn.classList.add('bad'); warn.textContent = t('file_failed');
+      } finally { input.value = ''; }
+    });
+  }
+
+  // ---------- 2 · Similarity ----------
+  function labelSource(el, i) {
+    const n = (i == null ? $$('.source').indexOf(el) : i) + 1;
+    const name = $('.src-name', el), text = $('.src-text', el);
+    name.placeholder = t('source_name'); text.placeholder = t('source_ph');
+    name.setAttribute('aria-label', t('source_n', { n }) + ': ' + t('source_name'));
+    text.setAttribute('aria-label', t('source_n', { n }));
+    $$('[data-t]', el).forEach((x) => { x.textContent = t(x.dataset.t); });
+    el.dataset.color = (n - 1) % 6;
+  }
+  function addSource(name, text) {
+    if ($$('.source').length >= MAX_SOURCES) return null;
+    const el = $('#source-tpl').content.firstElementChild.cloneNode(true);
+    $('#sources').appendChild(el);
+    $('.src-name', el).value = name || ''; $('.src-text', el).value = text || '';
+    wireFile($('.src-file', el), $('.src-text', el), $('.warn', el));
+    $('.remove', el).addEventListener('click', () => {
+      if ($$('.source').length > 1) el.remove(); else { $('.src-name', el).value = ''; $('.src-text', el).value = ''; }
+      $$('.source').forEach((s, i) => labelSource(s, i));
+      $('#add-source').hidden = false;
+    });
+    labelSource(el);
+    $('#add-source').hidden = $$('.source').length >= MAX_SOURCES;
+    return el;
+  }
+  $('#add-source').addEventListener('click', () => { const el = addSource(); if (el) $('.src-name', el).focus(); });
+  wireFile($('#draft-file'), $('#draft'), $('#draft-warn'));
+
+  $('#sim-example').addEventListener('click', () => {
+    const ex = EX[lang];
+    $('#draft').value = ex.draft;
+    $('#sources').innerHTML = '';
+    ex.sources.forEach((s) => addSource(s.name, s.text));
+    $('#draft').focus();
+  });
+
+  $('#sim-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!py) return;
+    const draft = $('#draft').value;
+    const sources = $$('.source').map((el, i) => ({ name: $('.src-name', el).value.trim() || t('source_n', { n: i + 1 }), text: $('.src-text', el).value }))
+      .filter((s) => s.text.trim());
+    const out = $('#sim-out');
+    if (!draft.trim() || !sources.length) { out.hidden = false; out.innerHTML = '<p class="warn">' + esc(t('sim_need')) + '</p>'; return; }
+    renderSim(call('compare_texts', { draft, sources, lang }), sources);
+  });
+
+  function renderSim(r, sources) {
+    const out = $('#sim-out');
+    const warn = r.legacy_font.draft || r.legacy_font.sources.some(Boolean)
+      ? '<p class="warn bad">' + esc(t('legacy_font')) + '</p>' : '';
+    const pct = (v) => (Math.round(v * 10) / 10).toLocaleString(lang === 'ne' ? 'ne-NP' : 'en') + '%';
+    let head;
+    if (!r.passages.length) {
+      head = '<div class="verdict ok"><strong>' + esc(t('sim_zero')) + '</strong><small>' + esc(t('sim_zero_sub')) + '</small></div>';
+    } else {
+      head = '<div class="verdict ' + (r.percent > 0 ? 'warn' : 'ok') + '"><span class="big">' + pct(r.percent) + '</span> ' + esc(t('sim_big')) +
+        (r.percent_quoted > 0 ? '<small>+ ' + pct(r.percent_quoted) + ' ' + esc(t('sim_big_q')) + '</small>' : '') +
+        '<small>' + esc(t('words_checked', { n: r.words.toLocaleString(lang === 'ne' ? 'ne-NP' : 'en') })) + '</small></div>' +
+        '<p class="note">' + esc(t('sim_percent_rule')) + '</p>';
+    }
+    const bars = r.per_source.map((s, i) =>
+      '<li class="c' + (i % 6) + '"><span class="sname">' + esc(s.name) + '</span><span class="bar"><span style="width:' + Math.min(100, s.percent + s.percent_quoted) + '%"></span></span><span class="sval">' + pct(s.percent) +
+      (s.percent_quoted ? ' <small>(+' + pct(s.percent_quoted) + ' “ ”)</small>' : '') + '</span></li>').join('');
+    const text = r.segments.map((s) => {
+      if (s.skipped) return '<span class="skipped">' + esc(s.text) + '</span>';
+      if (s.passage == null) return esc(s.text);
+      return '<a href="#p' + s.passage + '" class="hl c' + (s.source % 6) + (s.quoted ? ' quoted' : '') + '" title="' + esc(t('sim_matches', { source: sources[s.source].name })) + '">' + esc(s.text) + '</a>';
+    }).join('');
+    const list = r.passages.map((p, i) =>
+      '<li id="p' + i + '" class="passage c' + (p.source % 6) + (p.quoted ? ' quoted' : '') + '" tabindex="-1">' +
+      '<p class="p-head"><b>' + esc(t('sim_matches', { source: sources[p.source].name })) + '</b> · ' + esc(t('sim_words', { n: p.words })) + '</p>' +
+      '<div class="side"><div><span class="side-l">' + esc(t('sim_your')) + '</span><p>' + esc(p.draft_text) + '</p></div>' +
+      '<div><span class="side-l">' + esc(t('sim_source')) + '</span><p>' + esc(p.source_text) + '</p></div></div>' +
+      '<p class="advice">' + (p.quoted ? '✓ ' + esc(t('sim_quoted_ok')) : '✎ ' + esc(t('sim_fix'))) + '</p></li>').join('');
+    out.hidden = false;
+    out.innerHTML = warn + head +
+      (r.passages.length ? '<h3>' + esc(t('sim_by_source')) + '</h3><ul class="bars">' + bars + '</ul>' : '') +
+      '<h3>' + esc(t('sim_your_text')) + '</h3><p class="legend">' + esc(t('sim_legend')) + '</p><div class="draft-view">' + text + '</div>' +
+      (r.passages.length ? '<h3>' + esc(t('sim_passages')) + '</h3><ol class="passages">' + list + '</ol>' : '');
+    out.focus({ preventScroll: true }); out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  $('#sim-out').addEventListener('click', (e) => {
+    const a = e.target.closest('a.hl'); if (!a) return;
+    e.preventDefault();
+    const li = $(a.getAttribute('href')); if (li) { li.scrollIntoView({ behavior: 'smooth', block: 'center' }); li.focus({ preventScroll: true }); }
+  });
+
+  // ---------- start ----------
+  const fromHash = location.hash.replace('#', '');
+  addSource();
+  setMode(fromHash === 'ne' || fromHash === 'en' ? fromHash : (store.get('shroot-mode') || 'en'), false);
+  if (!$$('input[name=mode]').some((r) => r.checked)) $$('input[name=mode]')[1].checked = true;
+  if (typeof loadPyodide === 'function') boot();
+  else { const l = $('#loading'); l.dataset.failed = '1'; l.textContent = t('load_failed'); l.classList.add('bad'); }
+})();

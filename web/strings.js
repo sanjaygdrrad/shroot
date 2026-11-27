@@ -1,0 +1,214 @@
+// Every piece of interface text, in English and Nepali. Keys match data-t / data-tp attributes in index.html.
+window.SHROOT_STR = {
+  en: {
+    skip: 'Skip to the checker',
+    source_code: 'Open source ↗',
+    h1: 'Check your thesis before you submit it.',
+    lede: "Free for every student in Nepal, from Bachelor's to PhD. Find invented or wrong references, and passages too close to your sources, so you can fix them in time.",
+    mode_q: 'What language is your paper in?',
+    privacy: '🔒 Your writing stays on your device. Nothing is uploaded or stored. Only reference titles and DOIs are sent to Crossref and OpenAlex (free public databases) to look them up.',
+    loading: 'Getting the checker ready… The first visit takes a moment.',
+    load_failed: 'The checker could not load. Check your internet connection and reload the page.',
+    tab_refs: 'References', tab_sim: 'Compare with my sources', tab_ai: 'Using AI honestly',
+    refs_h: 'Are all your references real?',
+    refs_help: 'Paste your whole reference list. Shroot checks each one: does the DOI exist, and does it belong to the paper you cited? AI tools often invent references that look real.',
+    example: 'Try an example',
+    refs_lbl: 'Your reference list',
+    refs_ph: 'Sharma, R. (2021). Title of the article. Journal Name, 12(2), 1–10. https://doi.org/…',
+    refs_hint: 'APA style works best. One reference per line or separated by blank lines. Bikram Sambat years (२०७८) and Devanagari names are understood.',
+    refs_run: 'Check references', refs_wait: 'Please wait…',
+    refs_none: 'No references found. Paste your reference list above.',
+    refs_progress: 'Looking up {done} of {total}…',
+    refs_summary: '{n} references checked',
+    refs_note: 'A reference that isn\'t found is not necessarily fake: books, reports, theses and many Nepali sources aren\'t in these databases. Check those against the original or in your library.',
+    search_in: 'Search in:',
+    add_doi: 'Add this DOI',
+    sim_h: 'Is your writing too close to your sources?',
+    sim_help: 'Add your draft and the articles, books or web pages you used. Shroot highlights passages that are copied or only lightly changed, so you can quote and cite them, or rewrite them in your own words.',
+    draft_lbl: 'Your draft', draft_ph: 'Paste your thesis, chapter or report…',
+    open_file: 'Open a file', reading_file: 'Reading the file…',
+    file_hint: 'Word (.docx), PDF or text files. Files are read on your device, never uploaded. Your reference list is skipped automatically.',
+    file_failed: 'Could not read this file. Copy and paste the text instead.',
+    file_unsupported: 'This file type can\'t be read. Use .docx, .pdf or .txt, or paste the text.',
+    pdf_note: 'Text taken from a PDF can lose letters, especially in Nepali. If it looks broken, paste the text from the original Word file instead.',
+    legacy_font: 'This looks like Nepali typed in a Preeti or Kantipur font (stored as English letters). Convert it to Unicode first, then paste it again.',
+    sources_h: 'Your sources',
+    source_name: 'Source name, e.g. Sharma 2021',
+    source_ph: 'Paste the text of an article, book chapter or web page you used…',
+    remove: 'Remove', add_source: '+ Add another source',
+    sim_run: 'Compare', sim_need: 'Add your draft and at least one source.',
+    sim_big: 'of your text closely matches your sources',
+    sim_big_q: 'more is quoted from them, in quotation marks',
+    sim_zero: 'No passages closely match your sources.',
+    sim_zero_sub: 'Shroot only compares with the sources you added. Keep citing every idea you took from them.',
+    sim_by_source: 'By source',
+    sim_your_text: 'Your text, with matching passages highlighted',
+    sim_legend: 'Highlighted: too close to a source. Dotted: quoted. Faded: reference list (not checked).',
+    sim_passages: 'Passages to fix',
+    sim_matches: 'Matches {source}',
+    sim_quoted_ok: 'Quoted. Fine, as long as it is cited. Don\'t let quotations do most of the work.',
+    sim_fix: 'Put it in quotation marks and cite it, or rewrite it in your own words and still cite it.',
+    sim_your: 'Your text', sim_source: 'Source',
+    sim_words: '{n} words',
+    sim_percent_rule: 'There is no "safe" percentage. Ask your department for its rule. What matters is that every passage is either quoted or rewritten, and cited.',
+    words_checked: '{n} words checked',
+    ai_guide: `
+      <h2>Using AI tools honestly</h2>
+      <p class="callout"><strong>Shroot does not guess whether your text was written by AI.</strong> AI detectors make mistakes, and research has found they wrongly flag writing by non-native English speakers more often. A false accusation can cost a student their degree, so we don't give "AI %" scores.</p>
+      <h3>If you used ChatGPT, Gemini or another AI tool</h3>
+      <ol>
+        <li><strong>Check the rules.</strong> Ask your supervisor or department what is allowed. Rules differ between universities and courses.</li>
+        <li><strong>Say how you used it.</strong> Add a short note, for example in your methodology or acknowledgements. Name the tool and what you used it for.</li>
+        <li><strong>Never take references from AI without checking.</strong> AI tools invent papers, authors and DOIs. Check every reference with tab 1.</li>
+        <li><strong>Keep your drafts.</strong> Notes, outlines and version history (in Word or Google Docs) show your own work if anyone asks.</li>
+        <li><strong>You are responsible</strong> for every fact, number and claim in your thesis, whoever or whatever helped you write it.</li>
+      </ol>
+      <h3>An example note you can adapt</h3>
+      <blockquote>"I used ChatGPT (OpenAI, version used in March 2026) to check grammar and to suggest clearer wording in Chapters 1 and 2. All ideas, analysis and references are my own, and I checked every reference against its original source."</blockquote>`,
+    scope: `
+      <div><h3>✅ It can</h3><ul>
+        <li>Check that references exist and that each DOI belongs to the paper cited</li>
+        <li>Find passages copied or lightly changed from the sources <em>you add</em></li>
+        <li>Read Nepali properly: Devanagari, Bikram Sambat years, spelling variants</li>
+        <li>Work for free, without an account, on a phone or a computer</li>
+      </ul></div>
+      <div><h3>⚠️ It can't</h3><ul>
+        <li>Search every web page, journal and past thesis, the way Turnitin's private database does</li>
+        <li>Tell you whether text was written by AI (no tool can, reliably)</li>
+        <li>Replace your university's official check or your supervisor's judgement</li>
+      </ul></div>`,
+    foot: 'Shroot is free and open source (MIT). Made in Nepal by <a href="https://sanzay.com.np" target="_blank" rel="noopener">Sanzay Bhandari</a>. Found a mistake? <a href="https://github.com/sanjaygdrrad/shroot/issues" target="_blank" rel="noopener">Tell us on GitHub</a>.',
+    scope_h: "What Shroot can and can't do",
+    source_n: 'Source {n}',
+  },
+
+  ne: {
+    skip: 'जाँचमा जानुहोस्',
+    source_code: 'खुला स्रोत ↗',
+    h1: 'बुझाउनुअघि आफ्नो शोधपत्र आफैं जाँच्नुहोस्।',
+    lede: 'स्नातकदेखि विद्यावारिधिसम्म, नेपालका सबै विद्यार्थीका लागि निःशुल्क। बनावटी वा गलत सन्दर्भ, र स्रोतसँग धेरै मिल्ने अंश समयमै पत्ता लगाएर सच्याउनुहोस्।',
+    mode_q: 'तपाईंको पेपर कुन भाषामा छ?',
+    privacy: '🔒 तपाईंको लेख तपाईंकै उपकरणमा रहन्छ। केही पनि अपलोड वा सुरक्षित गरिँदैन। सन्दर्भ खोज्न केवल शीर्षक र DOI मात्र Crossref र OpenAlex (निःशुल्क सार्वजनिक डाटाबेस) मा पठाइन्छ।',
+    loading: 'जाँच तयार हुँदैछ… पहिलो पटक अलि समय लाग्छ।',
+    load_failed: 'जाँच खुल्न सकेन। इन्टरनेट जडान जाँचेर पेज फेरि खोल्नुहोस्।',
+    tab_refs: 'सन्दर्भ', tab_sim: 'मेरा स्रोतसँग तुलना', tab_ai: 'AI को इमानदार प्रयोग',
+    refs_h: 'तपाईंका सबै सन्दर्भ साँचो हुन्?',
+    refs_help: 'आफ्नो पूरा सन्दर्भ सूची टाँस्नुहोस्। स्रोतले हरेक सन्दर्भ जाँच्छ: DOI छ कि छैन, र त्यो DOI तपाईंले उल्लेख गरेकै लेखको हो कि होइन। AI उपकरणहरूले प्रायः साँचो जस्तै देखिने बनावटी सन्दर्भ बनाउँछन्।',
+    example: 'उदाहरण हेर्नुहोस्',
+    refs_lbl: 'तपाईंको सन्दर्भ सूची',
+    refs_ph: 'शर्मा, र. (२०७८). लेखको शीर्षक। पत्रिकाको नाम, १२(२), १–१०। https://doi.org/…',
+    refs_hint: 'APA शैली सबैभन्दा राम्रो चल्छ। हरेक सन्दर्भ छुट्टै लाइनमा वा खाली लाइनले छुट्याएर राख्नुहोस्। विक्रम संवत् (२०७८) र देवनागरी नाम बुझिन्छ।',
+    refs_run: 'सन्दर्भ जाँच्नुहोस्', refs_wait: 'कृपया पर्खनुहोस्…',
+    refs_none: 'कुनै सन्दर्भ भेटिएन। माथि आफ्नो सन्दर्भ सूची टाँस्नुहोस्।',
+    refs_progress: '{total} मध्ये {done} खोजियो…',
+    refs_summary: '{n} सन्दर्भ जाँचियो',
+    refs_note: 'भेटिएन भन्दैमा सन्दर्भ नक्कली हुँदैन: पुस्तक, प्रतिवेदन, शोधपत्र र धेरै नेपाली स्रोत यी डाटाबेसमा हुँदैनन्। यस्ता सन्दर्भ मूल प्रति वा पुस्तकालयमा मिलाएर हेर्नुहोस्।',
+    search_in: 'यहाँ खोज्नुहोस्:',
+    add_doi: 'यो DOI थप्नुहोस्',
+    sim_h: 'तपाईंको लेख स्रोतसँग धेरै मिल्छ कि?',
+    sim_help: 'आफ्नो मस्यौदा र प्रयोग गरेका लेख, पुस्तक वा वेब पेज थप्नुहोस्। सारिएका वा थोरै मात्र फेरिएका अंश स्रोतले देखाउँछ, अनि तपाईं तिनलाई उद्धरण चिह्नमा राखेर स्रोत उल्लेख गर्न, वा आफ्नै शब्दमा लेख्न सक्नुहुन्छ।',
+    draft_lbl: 'तपाईंको मस्यौदा', draft_ph: 'आफ्नो शोधपत्र, अध्याय वा प्रतिवेदन यहाँ टाँस्नुहोस्…',
+    open_file: 'फाइल खोल्नुहोस्', reading_file: 'फाइल पढ्दैछ…',
+    file_hint: 'Word (.docx), PDF वा text फाइल। फाइल तपाईंकै उपकरणमा पढिन्छ, अपलोड हुँदैन। सन्दर्भ सूची आफैं छोडिन्छ।',
+    file_failed: 'यो फाइल पढ्न सकिएन। पाठ कपी गरेर टाँस्नुहोस्।',
+    file_unsupported: 'यो किसिमको फाइल पढ्न सकिँदैन। .docx, .pdf वा .txt प्रयोग गर्नुहोस्, वा पाठ टाँस्नुहोस्।',
+    pdf_note: 'PDF बाट निकालेको पाठमा, विशेषगरी नेपालीमा, अक्षर बिग्रन सक्छन्। बिग्रेको देखिए मूल Word फाइलबाट पाठ टाँस्नुहोस्।',
+    legacy_font: 'यो पाठ प्रीति वा कान्तिपुर फन्टमा टाइप गरिएको जस्तो देखिन्छ (अंग्रेजी अक्षरमा सुरक्षित)। पहिले युनिकोडमा बदलेर फेरि टाँस्नुहोस्।',
+    sources_h: 'तपाईंका स्रोत',
+    source_name: 'स्रोतको नाम, जस्तै: शर्मा २०७८',
+    source_ph: 'प्रयोग गरेको लेख, पुस्तकको अध्याय वा वेब पेजको पाठ यहाँ टाँस्नुहोस्…',
+    remove: 'हटाउनुहोस्', add_source: '+ अर्को स्रोत थप्नुहोस्',
+    sim_run: 'तुलना गर्नुहोस्', sim_need: 'मस्यौदा र कम्तीमा एउटा स्रोत थप्नुहोस्।',
+    sim_big: 'तपाईंको लेखको यति अंश स्रोतसँग धेरै मिल्छ',
+    sim_big_q: 'थप यति अंश उद्धरण चिह्नभित्र उद्धृत छ',
+    sim_zero: 'स्रोतसँग धेरै मिल्ने कुनै अंश भेटिएन।',
+    sim_zero_sub: 'स्रोतले तपाईंले थपेका स्रोतसँग मात्र तुलना गर्छ। तीबाट लिएका हरेक विचारको स्रोत उल्लेख गरिरहनुहोस्।',
+    sim_by_source: 'स्रोत अनुसार',
+    sim_your_text: 'तपाईंको लेख, मिल्ने अंश रङ लगाएर',
+    sim_legend: 'रङ लगाएको: स्रोतसँग धेरै मिल्ने। थोप्लाले रेखाङ्कित: उद्धृत। धमिलो: सन्दर्भ सूची (जाँच नगरिएको)।',
+    sim_passages: 'सच्याउनुपर्ने अंश',
+    sim_matches: '{source} सँग मिल्छ',
+    sim_quoted_ok: 'उद्धृत छ। स्रोत उल्लेख गरिएको भए ठीक छ। तर लेखको धेरैजसो भाग उद्धरणले मात्र नभरियोस्।',
+    sim_fix: 'यसलाई उद्धरण चिह्नमा राखेर स्रोत उल्लेख गर्नुहोस्, वा आफ्नै शब्दमा लेखेर पनि स्रोत उल्लेख गर्नुहोस्।',
+    sim_your: 'तपाईंको लेख', sim_source: 'स्रोत',
+    sim_words: '{n} शब्द',
+    sim_percent_rule: '"सुरक्षित" प्रतिशत भन्ने हुँदैन। आफ्नो विभागको नियम सोध्नुहोस्। मुख्य कुरा: हरेक अंश उद्धृत वा आफ्नै शब्दमा लेखिएको, र स्रोत उल्लेख गरिएको हुनुपर्छ।',
+    words_checked: '{n} शब्द जाँचियो',
+    ai_guide: `
+      <h2>AI उपकरणको इमानदार प्रयोग</h2>
+      <p class="callout"><strong>तपाईंको लेख AI ले लेखेको हो कि होइन भनेर स्रोतले अनुमान गर्दैन।</strong> AI पत्ता लगाउने उपकरणहरू गल्ती गर्छन्, र अनुसन्धानले देखाएअनुसार अंग्रेजी मातृभाषा नभएका लेखकको लेखलाई तिनले बढी गलत ठम्याउँछन्। गलत आरोपले विद्यार्थीको डिग्री नै जोखिममा पर्न सक्छ, त्यसैले हामी "AI %" दिँदैनौं।</p>
+      <h3>ChatGPT, Gemini वा अरू AI उपकरण प्रयोग गर्नुभएको छ भने</h3>
+      <ol>
+        <li><strong>नियम बुझ्नुहोस्।</strong> के अनुमति छ भनेर आफ्नो सुपरिवेक्षक वा विभागलाई सोध्नुहोस्। विश्वविद्यालय र विषय अनुसार नियम फरक हुन्छन्।</li>
+        <li><strong>कसरी प्रयोग गर्नुभयो, लेख्नुहोस्।</strong> विधि वा आभार खण्डमा छोटो टिप्पणी थप्नुहोस्: कुन उपकरण, केका लागि।</li>
+        <li><strong>AI ले दिएको सन्दर्भ नजाँची प्रयोग नगर्नुहोस्।</strong> AI ले लेख, लेखक र DOI बनाइदिन्छ। हरेक सन्दर्भ पहिलो ट्याबमा जाँच्नुहोस्।</li>
+        <li><strong>मस्यौदाहरू राख्नुहोस्।</strong> टिपोट, रूपरेखा र version history (Word वा Google Docs मा) ले कसैले सोधेमा तपाईंकै मेहनत देखाउँछ।</li>
+        <li><strong>जिम्मेवारी तपाईंकै हो:</strong> शोधपत्रका हरेक तथ्य, अंक र दाबीको, जसले वा जुन उपकरणले सघाए पनि।</li>
+      </ol>
+      <h3>आफ्नो अनुसार मिलाउन सकिने उदाहरण टिप्पणी</h3>
+      <blockquote>"अध्याय १ र २ को व्याकरण जाँच्न र वाक्य अझ स्पष्ट बनाउने सुझावका लागि मैले ChatGPT (OpenAI, चैत २०८२ मा प्रयोग गरिएको संस्करण) प्रयोग गरेको छु। सबै विचार, विश्लेषण र सन्दर्भ मेरा आफ्नै हुन्, र हरेक सन्दर्भलाई मूल स्रोतसँग मिलाएर जाँचेको छु।"</blockquote>`,
+    scope: `
+      <div><h3>✅ यसले सक्छ</h3><ul>
+        <li>सन्दर्भ साँचो हो कि होइन, र DOI उल्लेख गरिएकै लेखको हो कि होइन जाँच्न</li>
+        <li><em>तपाईंले थपेका</em> स्रोतबाट सारिएका वा थोरै फेरिएका अंश भेट्टाउन</li>
+        <li>नेपाली राम्ररी पढ्न: देवनागरी, विक्रम संवत्, हिज्जेका फरक रूप</li>
+        <li>खाता नखोली, मोबाइल वा कम्प्युटरमा, निःशुल्क चल्न</li>
+      </ul></div>
+      <div><h3>⚠️ यसले सक्दैन</h3><ul>
+        <li>Turnitin को निजी डाटाबेसले जस्तै संसारभरका वेब पेज, जर्नल र पुराना शोधपत्र खोज्न</li>
+        <li>लेख AI ले लेखेको हो कि होइन भन्न (कुनै पनि उपकरणले भरपर्दो गरी सक्दैन)</li>
+        <li>विश्वविद्यालयको आधिकारिक जाँच वा सुपरिवेक्षकको मूल्याङ्कनको ठाउँ लिन</li>
+      </ul></div>`,
+    foot: 'स्रोत निःशुल्क र खुला स्रोत (MIT) हो। नेपालमा <a href="https://sanzay.com.np" target="_blank" rel="noopener">सन्जय भण्डारी</a>द्वारा निर्मित। गल्ती भेट्नुभयो? <a href="https://github.com/sanjaygdrrad/shroot/issues" target="_blank" rel="noopener">GitHub मा भन्नुहोस्</a>।',
+    scope_h: 'स्रोतले के गर्न सक्छ, के सक्दैन',
+    source_n: 'स्रोत {n}',
+  },
+};
+
+// Examples. Every text here is written for Shroot. 10.1038/nature14539 is a real paper (LeCun et al., Nature 2015);
+// 10.5555 is Crossref's reserved example prefix, so those DOIs are never real.
+window.SHROOT_EXAMPLES = {
+  en: {
+    refs: `LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436–444. https://doi.org/10.1038/nature14539
+
+Smith, J. (2015). Neural networks for flood forecasting in Nepal. Journal of Hydrology, 4, 1–9. https://doi.org/10.1038/nature14539
+
+Doe, A. (2023). A study that does not exist. Journal of Examples, 1, 1–2. https://doi.org/10.5555/does-not-exist
+
+Adhikari, K. (2018). Disaster management in Nepal: A handbook for local governments. Kathmandu: Example Publications.`,
+    draft: `Chapter 2: Literature review
+
+Floods affect thousands of households in the Tarai every monsoon. Early warning systems reduce flood deaths when warnings reach people in time, and community radio remains the most trusted channel in rural Nepal.
+
+As one review puts it, "warnings only save lives when people understand them and know what to do" (Gurung, 2020). In my study area, many families said they first heard about the 2021 flood from neighbours, not from official messages.
+
+Most early warning research focuses on forecasting models rather than on how messages are understood by the people who receive them.
+
+References
+Gurung, P. (2020). Early warning in Nepal: A review. Example Journal, 3, 1–12.`,
+    sources: [
+      { name: 'Gurung 2020', text: `Early warning systems reduce flood deaths when warnings reach people in time. However, warnings only save lives when people understand them and know what to do. Community radio remains the most trusted channel in rural Nepal, especially during the monsoon, when roads are often blocked.` },
+      { name: 'Thapa 2019', text: `Most early warning research focuses on forecasting models instead of on how messages are understood by the people who receive them. This gap matters most in multilingual communities.` },
+    ],
+  },
+  ne: {
+    refs: `लेकुन, या., बेन्जियो, यो., र हिन्टन, जे. (२०७२). Deep learning. Nature, 521(7553), 436–444. https://doi.org/10.1038/nature14539
+
+शर्मा, र. (२०७२). नेपालमा बाढी पूर्वानुमानका लागि न्युरल नेटवर्क। जलविज्ञान पत्रिका, ४, १–९। https://doi.org/10.1038/nature14539
+
+डोटेल, अ. (२०८०). कहिल्यै नभएको अध्ययन। उदाहरण पत्रिका, १, १–२। https://doi.org/10.5555/does-not-exist
+
+अधिकारी, क. (२०७५). नेपालको विपद् व्यवस्थापन: स्थानीय तहका लागि पुस्तिका। काठमाडौं: उदाहरण प्रकाशन।`,
+    draft: `अध्याय २: साहित्य समीक्षा
+
+तराईमा हरेक वर्ष बाढीले हजारौं घरपरिवार प्रभावित हुन्छन्। समुदायमा आधारित पूर्वसुचना प्रणालीले ज्यान बचाउन मद्दत गर्छ र गाउँमा सामुदायिक रेडियो नै सबैभन्दा भरपर्दो माध्यम बनेको छ।
+
+एक अध्ययनका अनुसार, "मानिसले सूचना बुझे र के गर्ने थाहा पाए मात्र पूर्वसूचनाले ज्यान बचाउँछ" (गुरुङ, २०७७)। मेरो अध्ययन क्षेत्रमा धेरै परिवारले २०७८ को बाढीबारे पहिलो पटक छिमेकीबाट सुनेको बताए।
+
+सन्दर्भ सामग्री
+गुरुङ, प. (२०७७). नेपालमा पूर्वसूचना: एक समीक्षा। उदाहरण पत्रिका, ३, १–१२।`,
+    sources: [
+      { name: 'गुरुङ २०७७', text: `नेपालमा हरेक वर्ष मनसुनको समयमा बाढी र पहिरोले ठूलो धनजनको क्षति पुर्‍याउँछ। समुदायमा आधारित पूर्वसूचना प्रणालीले ज्यान बचाउन मद्दत गर्छ। तर मानिसले सूचना बुझे र के गर्ने थाहा पाए मात्र पूर्वसूचनाले ज्यान बचाउँछ। गाउँमा सामुदायिक रेडियो नै सबैभन्दा भरपर्दो माध्यम बनेको छ।` },
+    ],
+  },
+};
