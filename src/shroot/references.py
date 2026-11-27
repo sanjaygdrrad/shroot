@@ -38,7 +38,7 @@ def clean_doi(doi: str) -> str:
 
 def split_entries(text: str) -> list[str]:
     """Split a pasted reference list into one string per reference."""
-    text = to_latin_digits(text.replace("\r\n", "\n")).strip()
+    text = text.replace("\r\n", "\n").strip()          # keep the student's own digits for display
     if not text:
         return []
     lines = [ln.rstrip() for ln in text.split("\n")]

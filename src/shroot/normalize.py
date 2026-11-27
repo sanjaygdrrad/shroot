@@ -59,7 +59,8 @@ def name_skeleton(name: str) -> str:
     s = transliterate(unicodedata.normalize("NFC", name or "")).lower()
     s = unicodedata.normalize("NFKD", s)
     s = "".join(c for c in s if "a" <= c <= "z")
-    s = s.replace("v", "w")
+    s = s.replace("v", "w").replace("ph", "f").replace("q", "k").replace("x", "ks")
+    s = s.replace("ch", "\0").replace("c", "k").replace("\0", "ch")      # LeCun = लेकुन, but Chhetri keeps "ch"
     s = _re.sub(r"[aeiouy]", "", s)
     return _re.sub(r"(.)\1+", r"\1", s)
 

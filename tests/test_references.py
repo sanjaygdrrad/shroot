@@ -54,3 +54,9 @@ def test_nepali_title_ending_with_danda():
                 "अधिकारी, क. (२०७५)। नेपालको विपद् व्यवस्थापन। काठमाडौं: उदाहरण प्रकाशन।"):
         r = parse_reference(raw)
         assert r.title == "नेपालको विपद् व्यवस्थापन" and r.year_ad == 2018 and r.first_author == "अधिकारी"
+
+
+def test_names_across_scripts_with_c_and_ph():
+    from shroot.normalize import same_name
+    assert same_name("लेकुन", "LeCun") and same_name("फुयाल", "Fuyal")
+    assert same_name("छेत्री", "Chhetri") and not same_name("लेकुन", "Hinton")
