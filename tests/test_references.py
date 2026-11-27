@@ -1,0 +1,42 @@
+from srot.references import clean_doi, parse_reference, parse_references, split_entries
+
+LECUN = "LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436–444. https://doi.org/10.1038/nature14539"
+
+
+def test_parses_apa_journal_article():
+    r = parse_reference(LECUN)
+    assert r.doi == "10.1038/nature14539"
+    assert r.year == 2015 and not r.is_bs
+    assert r.first_author == "LeCun"
+    assert r.title == "Deep learning"
+
+
+def test_doi_variants_are_cleaned():
+    assert clean_doi("https://doi.org/10.1038/NATURE14539.") == "10.1038/nature14539"
+    assert clean_doi("http://dx.doi.org/10.1038/nature14539") == "10.1038/nature14539"
+    assert clean_doi("10.3126/jie.v1i1.1234),") == "10.3126/jie.v1i1.1234"
+
+
+def test_bikram_sambat_year_in_devanagari_is_recognised():
+    r = parse_reference("शर्मा, र. (२०७८). नेपालमा जलवायु परिवर्तन. काठमाडौं: उदाहरण प्रकाशन।")
+    assert r.year == 2078 and r.is_bs and r.year_ad == 2021
+
+
+def test_split_numbered_list_with_wrapped_lines():
+    text = "[1] Smith, J. (2020). A title\n    that wraps. Journal, 1(2).\n[2] Doe, A. (2019). Another. Journal."
+    assert split_entries(text) == ["Smith, J. (2020). A title that wraps. Journal, 1(2).", "Doe, A. (2019). Another. Journal."]
+
+
+def test_split_blank_line_separated():
+    assert len(split_entries(LECUN + "\n\n" + "Doe, A. (2019). Another. Journal.")) == 2
+
+
+def test_split_one_per_line_apa_joins_wrapped_lines():
+    text = "Smith, J. (2020). A title that\nwraps onto a second line. Journal, 1(2).\nDoe, A. (2019). Another title. Journal."
+    refs = parse_references(text)
+    assert len(refs) == 2 and refs[0].title == "A title that wraps onto a second line"
+
+
+def test_reference_without_doi():
+    r = parse_reference("Doe, A. (2019). A book without DOI. Kathmandu: Example Press.")
+    assert r.doi is None and r.title == "A book without DOI"
