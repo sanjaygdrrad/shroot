@@ -14,8 +14,9 @@ import urllib.parse
 import unicodedata
 
 from .checker import ICON, TEXT, check_reference, search_query
-from .lookup import PrefetchedLookup, record_from_crossref, record_from_openalex
-from .references import parse_references
+from .lookup import PrefetchedLookup, abstract_from_openalex, record_from_crossref, record_from_openalex
+from .paper import cross_check, quotation_share, read_paper
+from .references import Reference, parse_references
 from .similarity import compare, segments
 
 
@@ -33,19 +34,23 @@ def _links(raw: str, title: str | None, lang: str) -> list[dict]:
     return links
 
 
-def check_refs(text: str, dois: dict | None = None, searches: dict | None = None, lang: str = "en") -> dict:
-    dois = {k: (record_from_crossref(v) if v else None) for k, v in (dois or {}).items()}
+def _lookup(dois: dict | None, searches: dict | None, lang: str) -> PrefetchedLookup:
+    recs = {k: (record_from_crossref(v) if v else None) for k, v in (dois or {}).items()}
     found = {}
     for q, ans in (searches or {}).items():
         if ans.get("crossref") is None and ans.get("openalex") is None:
             continue                                        # both services failed: leave unanswered
         found[q] = ([record_from_crossref(i) for i in ans.get("crossref") or []] +
                     [record_from_openalex(i) for i in ans.get("openalex") or []])
-    lookup = PrefetchedLookup(dois, found, error="no connection" if lang == "en" else "इन्टरनेट जडान छैन")
+    return PrefetchedLookup(recs, found, error="no connection" if lang == "en" else "इन्टरनेट जडान छैन")
+
+
+def _results(refs: list[Reference], lookup: PrefetchedLookup, lang: str) -> tuple[dict, list]:
     t = TEXT.get(lang, TEXT["en"])
-    out = []
-    for r in parse_references(text):
+    out, checks = [], []
+    for r in refs:
         c = check_reference(r, lookup, lang)
+        checks.append(c)
         out.append({"raw": r.raw, "status": c.status, "icon": ICON[c.status], "label": t[c.status],
                     "message": c.message, "doi": r.doi, "year": r.year, "is_bs": r.is_bs,
                     "found_doi": (c.record or {}).get("doi") if c.status in ("verified", "found_without_doi") else None,
@@ -53,7 +58,63 @@ def check_refs(text: str, dois: dict | None = None, searches: dict | None = None
     counts: dict[str, int] = {}
     for item in out:
         counts[item["status"]] = counts.get(item["status"], 0) + 1
-    return {"results": out, "counts": counts, "labels": {k: t[k] for k in ICON}, "icons": ICON}
+    return {"results": out, "counts": counts, "labels": {k: t[k] for k in ICON}, "icons": ICON}, checks
+
+
+def check_refs(text: str, dois: dict | None = None, searches: dict | None = None, lang: str = "en") -> dict:
+    return _results(parse_references(text), _lookup(dois, searches, lang), lang)[0]
+
+
+# ---------- whole paper ----------
+SAME_PAPER = ("verified", "check_details", "found_without_doi")
+
+
+def plan_paper(text: str) -> dict:
+    """What the browser should fetch for a whole paper: reference lookups, then OpenAlex abstracts by DOI."""
+    p = read_paper(text)
+    refs = [{"raw": r.raw, "doi": r.doi, "query": None if r.doi or not r.title else search_query(r)}
+            for r in p.references]
+    return {"refs": refs, "has_reference_list": p.has_reference_list, "words": len(p.body.split())}
+
+
+def paper_report(text: str, dois: dict | None = None, searches: dict | None = None, works: dict | None = None,
+                 extra_sources: list | None = None, lang: str = "en") -> dict:
+    """The full report. works: {doi: OpenAlex work} for abstracts (DOIs from the references and from search matches)."""
+    p = read_paper(text)
+    refs, checks = _results(p.references, _lookup(dois, searches, lang), lang)
+    works = {k.lower(): v for k, v in (works or {}).items() if v}
+
+    sources, meta = [], []
+    for i, c in enumerate(checks):                            # abstracts of the works the paper cites
+        if c.status not in SAME_PAPER or not c.record:
+            continue
+        doi = (c.record.get("doi") or "").lower()
+        abstract = abstract_from_openalex(works[doi]) if doi in works else ""
+        abstract = abstract or c.record.get("abstract") or ""
+        if len(abstract.split()) >= 20:
+            who = c.ref.first_author or (c.record.get("authors") or ["?"])[0]
+            sources.append({"name": f"{who} {c.ref.year or c.record.get('year') or ''}".strip(), "text": abstract})
+            meta.append({"kind": "abstract", "ref": i, "doi": doi})
+    for s in extra_sources or []:
+        if (s.get("text") or "").strip():
+            sources.append({"name": s.get("name") or f"Source {len(sources) + 1}", "text": s["text"]})
+            meta.append({"kind": "yours"})
+
+    sim = compare_texts(text, sources, lang)
+    for m, ps in zip(meta, sim["per_source"]):
+        ps.update(m)
+    x = cross_check(p)
+    names = [r.raw for r in p.references]
+    x["uncited"] = [{"index": i, "raw": names[i]} for i in x["uncited"]]
+    return {
+        "words": sim["words"],
+        "has_reference_list": p.has_reference_list,
+        "references": refs,
+        "citations": x,
+        "similarity": sim,
+        "abstracts_compared": sum(1 for m in meta if m["kind"] == "abstract"),
+        "quotation_share": quotation_share(p.body),
+    }
 
 
 def looks_like_legacy_font(text: str) -> bool:

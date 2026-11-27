@@ -12,7 +12,7 @@ from shroot.lookup import CrossrefLookup, LookupUnavailable, record_from_crossre
 def test_record_from_crossref():
     rec = record_from_crossref({"DOI": "10.1038/NATURE14539", "title": ["Deep learning"], "issued": {"date-parts": [[2015, 5]]},
                                 "author": [{"family": "LeCun"}, {"family": "Bengio"}], "container-title": ["Nature"]})
-    assert rec == {"doi": "10.1038/nature14539", "title": "Deep learning", "year": 2015, "authors": ["LeCun", "Bengio"], "container": "Nature"}
+    assert rec == {"doi": "10.1038/nature14539", "title": "Deep learning", "year": 2015, "authors": ["LeCun", "Bengio"], "container": "Nature", "abstract": ""}
 
 
 def test_crossref_404_means_not_registered(monkeypatch):
@@ -49,7 +49,7 @@ def test_openalex_record_keeps_family_names():
                                 "publication_year": 2015,
                                 "authorships": [{"author": {"display_name": "Yann LeCun"}}, {"author": {"display_name": "Geoffrey E. Hinton"}}]})
     assert rec == {"doi": "10.1038/nature14539", "title": "Deep learning", "year": 2015,
-                   "authors": ["LeCun", "Hinton"], "container": ""}
+                   "authors": ["LeCun", "Hinton"], "container": "", "abstract": ""}
 
 
 def test_prefetched_lookup_answers_and_unanswered_questions():
@@ -59,3 +59,10 @@ def test_prefetched_lookup_answers_and_unanswered_questions():
     assert look.by_doi("10.1/a") is None and look.by_doi("10.1/b") == {"title": "B"} and look.search("q") == []
     with pytest.raises(LookupUnavailable):
         look.by_doi("10.1/c")
+
+
+def test_abstracts_from_openalex_and_crossref():
+    from shroot.lookup import abstract_from_crossref, abstract_from_openalex
+    assert abstract_from_openalex({"abstract_inverted_index": {"radio": [1], "Community": [0], "helps": [2]}}) == "Community radio helps"
+    assert abstract_from_openalex({}) == ""
+    assert abstract_from_crossref({"abstract": "<jats:title>Abstract</jats:title><jats:p>Floods <jats:italic>kill</jats:italic>.</jats:p>"}) == "Floods kill ."

@@ -5,6 +5,7 @@ tests can use saved records and the browser version can use its own fetch."""
 from __future__ import annotations
 
 import json
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -22,6 +23,20 @@ class Lookup(Protocol):
     def search(self, query: str) -> list[dict]: ...
 
 
+def abstract_from_openalex(item: dict) -> str:
+    """OpenAlex stores abstracts as {word: [positions]}; put the words back in order."""
+    inv = item.get("abstract_inverted_index") or {}
+    pos = sorted((i, w) for w, idx in inv.items() for i in idx)
+    return " ".join(w for _, w in pos)
+
+
+def abstract_from_crossref(item: dict) -> str:
+    """Crossref abstracts (when the publisher deposits one) are JATS XML: drop the tags."""
+    text = re.sub(r"<[^>]+>", " ", item.get("abstract") or "")
+    text = re.sub(r"^\s*(abstract|सारांश)\s*[:.]?\s*", "", " ".join(text.split()), flags=re.IGNORECASE)
+    return text
+
+
 def record_from_crossref(item: dict) -> dict:
     """Keep only what we compare: DOI, title, year, author family names."""
     issued = (item.get("issued") or item.get("published") or {}).get("date-parts") or [[None]]
@@ -31,6 +46,7 @@ def record_from_crossref(item: dict) -> dict:
         "year": issued[0][0] if issued and issued[0] else None,
         "authors": [a.get("family") or a.get("name") or "" for a in item.get("author", [])],
         "container": (item.get("container-title") or [""])[0],
+        "abstract": abstract_from_crossref(item),
     }
 
 
@@ -44,6 +60,7 @@ def record_from_openalex(item: dict) -> dict:
         "year": item.get("publication_year"),
         "authors": [n.split()[-1] if n.split() else "" for n in names],
         "container": ((item.get("primary_location") or {}).get("source") or {}).get("display_name") or "",
+        "abstract": abstract_from_openalex(item),
     }
 
 

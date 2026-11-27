@@ -72,3 +72,33 @@ def test_legacy_font_warning():
     assert not looks_like_legacy_font("नेपालमा हरेक वर्ष मनसुनको समयमा बाढी र पहिरोले ठूलो क्षति पुर्‍याउँछ।" * 2)
     assert not looks_like_legacy_font("Plain English text about floods in Nepal and how radio helps people. " * 2)
     assert compare_texts(preeti * 2, [], "ne")["legacy_font"]["draft"]
+
+
+ABSTRACT = ("Deep learning allows computational models that are composed of multiple processing layers to learn "
+            "representations of data with multiple levels of abstraction. These methods have dramatically improved "
+            "the state of the art in speech recognition and visual object recognition.")
+PAPER = ("Introduction\n\n" + "My own words about floods in Nepal and how people hear warnings. " * 6 +
+         "Deep learning allows computational models that are composed of multiple processing layers to learn "
+         "representations of data (LeCun et al., 2015). Radio is trusted (Khadka, 2020).\n\n"
+         "References\n\n" + REFS)
+
+
+def test_paper_report():
+    from shroot.portal import paper_report, plan_paper
+    plan = plan_paper(PAPER)
+    assert plan["has_reference_list"] and len(plan["refs"]) == 4
+    dois, searches = answers(plan)
+    inv: dict = {}                                               # OpenAlex's abstract format
+    for i, w in enumerate(ABSTRACT.split()):
+        inv.setdefault(w, []).append(i)
+    oa = {"doi": "https://doi.org/10.1038/nature14539", "abstract_inverted_index": inv}
+    rep = paper_report(PAPER, dois, searches, {"10.1038/nature14539": oa},
+                       [{"name": "My notes", "text": "Radio is the most trusted channel in rural Nepal during floods."}], "en")
+    assert rep["references"]["results"][0]["status"] == "verified"
+    assert rep["abstracts_compared"] == 1
+    srcs = rep["similarity"]["per_source"]
+    assert srcs[0]["kind"] == "abstract" and srcs[0]["name"] == "LeCun 2015" and srcs[0]["percent"] > 0
+    assert srcs[1]["kind"] == "yours"
+    assert [m["author"] for m in rep["citations"]["missing"]] == ["Khadka"]
+    assert len(rep["citations"]["uncited"]) == 3                     # Doe, Thapa, अधिकारी are never cited
+    assert rep["quotation_share"] == 0.0
