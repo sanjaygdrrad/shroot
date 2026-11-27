@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "srot"
+version = "0.1.0"
+description = "Free self-check for university writing in Nepal: verify references, check quoting and citation."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Sanzay Bhandari" }]
+keywords = ["nepal", "university", "thesis", "references", "citations", "plagiarism", "doi", "crossref"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+srot = "srot.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/sanjaygdrrad/srot"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
