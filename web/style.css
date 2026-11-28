@@ -231,3 +231,12 @@ h3.bad-h { color:var(--bad); } h3.warn-h { color:var(--warn); }
 .props th { text-align:left; font-weight:600; color:var(--muted); padding:3px 16px 3px 0; vertical-align:top; }
 .props td { padding:3px 0; color:var(--ink); overflow-wrap:anywhere; }
 #integ-cleaned { margin-top:8px; }
+
+/* ---------- FAQ ---------- */
+.faq { margin:36px 0 10px; }
+.faq h2 { font-family:var(--serif); color:var(--ink); font-size:1.25rem; }
+.faq details { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:10px 16px; margin:8px 0; }
+.faq summary { color:var(--ink); font-weight:600; }
+.faq details[open] summary { margin-bottom:4px; }
+.faq details p { margin:6px 0 4px; }
+@media print { .faq { display:none !important; } }

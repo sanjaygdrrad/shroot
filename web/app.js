@@ -31,6 +31,7 @@
     $$('[data-tp]').forEach((el) => { el.placeholder = t(el.dataset.tp); });
     $('#ai-guide').innerHTML = t('ai_guide');
     $('#scope').innerHTML = t('scope');
+    $('#faq').innerHTML = STR[lang].faq.map(([q, ans]) => '<details><summary>' + esc(q) + '</summary><p>' + esc(ans) + '</p></details>').join('');
     $$('.sources-list').forEach((l) => $$('.source', l).forEach((x, i) => labelSource(x, i)));
     if (!py && !$('#loading').dataset.failed) $('#loading').textContent = t('loading');
     if ($('#loading').dataset.failed) $('#loading').textContent = t('load_failed');
