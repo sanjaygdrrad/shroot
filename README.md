@@ -8,7 +8,7 @@ Shroot helps students at Nepali universities (Bachelor's, Master's, MPhil and Ph
 
 Choose **नेपाली पेपर** or **English paper**. The whole interface, the messages and the text matching follow your choice. No account, no upload. It works on a phone.
 
-> **Status:** v0.4. **Whole-paper report** (references, citations, similarity, quotations and **text integrity**), installable on phones, works offline after the first visit.
+> **Status:** v0.5. **Whole-paper report** with a **one-page PDF summary**, **Wikipedia and open-research matching**, references, citations, quotations and **text integrity**. Installable on phones, works offline after the first visit.
 
 ## Whole-paper report (web app, ★ tab)
 Open your paper or paste it. Shroot finds the reference list itself and gives one printable report (save it as a PDF for your supervisor):
@@ -21,7 +21,11 @@ Open your paper or paste it. Shroot finds the reference list itself and gives on
 | **3 · Citations** | Cited in the text but missing from the reference list; listed but never cited; years that don't match. Reads APA/Harvard, narrative ("Sharma (2021)"), numbered ([1]) and Nepali citations ((शर्मा, २०७८)) |
 | **4 · Text integrity** | Tricks that hide copying, which some "humanizer" tools add without telling you: invisible characters, look-alike letters from other alphabets (Cyrillic "а" for Latin "a"), unusual spaces, and in Word files white, tiny (≤ 2 pt) or hidden text, plus leftover comments, tracked changes and the file's properties. Offers a cleaned copy of the text. Nepali zero-width joiners (पुर्‍याउँछ) and mixed words like "DOIमा" are normal and not flagged |
 
-Phase 2 (planned) adds web-wide matching and a shared database of past theses for institutions.
+**One-page PDF summary.** Page 1 of the report is a standard sheet: document details (file, language, words, date, SHA-256 fingerprint of the text, Shroot version), a results table (similarity by source type, references by status, citations, integrity) with OK / Review / Fix status, and the top matching sources. "PDF: 1-page summary" prints only that page; "PDF: full report" adds the details.
+
+**Open sources (optional, on by default).** Shroot picks up to 8 distinctive phrases (8 words each) from sentences that are neither quoted nor cited, searches them on Wikipedia (exact phrase; Nepali Wikipedia for Devanagari) and OpenAlex, and compares the articles and abstracts it finds with the paper. Only those phrases are sent. Matches from these wider searches count only when 8 words or longer, and if a search fails the report says "could not be searched" instead of showing 0 %.
+
+Phase 2 continues with accounts and payments (Mero Dream, eSewa/Khalti) on the project's own server, then web-wide search and institution features.
 
 ## Principles
 1. **Help, don't police.** Results show students how to fix problems: quote, paraphrase or cite.
@@ -35,7 +39,7 @@ Phase 2 (planned) adds web-wide matching and a shared database of past theses fo
 |---|---|---|
 | 1 | **Reference checker:** does every cited paper exist? Does the DOI belong to the paper cited? (Catches references invented by AI tools.) | ✅ web + command line |
 | 2 | **Similarity check against the student's own sources:** copied or lightly changed passages, side by side | ✅ web |
-| 3 | Similarity check against open sources (Wikipedia, open-access abstracts) | 📋 planned |
+| 3 | **Similarity check against open sources:** Wikipedia (English and Nepali) and research abstracts on OpenAlex, including works the paper does not cite | ✅ web |
 | 4 | Citation-style help (APA and styles used by Nepali universities) | 📋 planned |
 | 5 | Guidance on disclosing AI use | ✅ web |
 | 6 | Nepali-language interface | ✅ web |
