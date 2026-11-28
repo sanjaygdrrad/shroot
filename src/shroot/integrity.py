@@ -107,3 +107,137 @@ def clean_text(text: str) -> str:
             continue
         out.append(" " if c in ODD_SPACES else c)
     return "".join(out)
+
+
+# ---------- .docx files ----------
+W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_PARTS = re.compile(r"^word/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$")
+TINY_HALF_POINTS = 4                 # w:sz is in half-points: 4 = 2 pt, unreadable when printed
+
+
+def _light(color: str | None) -> bool:
+    if not color or not re.fullmatch(r"[0-9A-Fa-f]{6}", color):
+        return False
+    return all(int(color[i:i + 2], 16) >= 0xF0 for i in (0, 2, 4))      # white or almost white
+
+
+def _on(el) -> bool:
+    """A w:vanish / w:b style switch: present and not turned off."""
+    return el is not None and el.get(W + "val", "true").lower() not in ("0", "false", "off")
+
+
+def _props(rpr) -> dict:
+    """The tricks a run-properties block (w:rPr) can carry."""
+    if rpr is None:
+        return {}
+    out = {}
+    color = rpr.find(W + "color")
+    if color is not None and _light(color.get(W + "val")):
+        shd, hl = rpr.find(W + "shd"), rpr.find(W + "highlight")
+        dark_background = (shd is not None and (shd.get(W + "fill") or "auto").lower() not in ("auto", "ffffff")) or \
+                          (hl is not None and hl.get(W + "val", "none") not in ("none", "white"))
+        if not dark_background:
+            out["white"] = True
+    sz = rpr.find(W + "sz")
+    if sz is not None and (sz.get(W + "val") or "").isdigit() and int(sz.get(W + "val")) <= TINY_HALF_POINTS:
+        out["tiny"] = True
+    if _on(rpr.find(W + "vanish")) or _on(rpr.find(W + "specVanish")):
+        out["hidden"] = True
+    return out
+
+
+def _style_tricks(z: zipfile.ZipFile) -> dict[str, dict]:
+    """Styles whose own formatting hides text (a style can make every paragraph that uses it white)."""
+    if "word/styles.xml" not in z.namelist():
+        return {}
+    root = ET.fromstring(z.read("word/styles.xml"))
+    out = {}
+    for st in root.iter(W + "style"):
+        p = _props(st.find(W + "rPr"))
+        if p:
+            out[st.get(W + "styleId")] = p
+    return out
+
+
+def _snippet(words_: list[str], limit: int = 25) -> str:
+    return " ".join(words_[:limit]) + (" …" if len(words_) > limit else "")
+
+
+def inspect_docx(data: bytes) -> dict:
+    """Hidden text, leftover comments and tracked changes, and the file's own history (properties)."""
+    try:
+        z = zipfile.ZipFile(io.BytesIO(bytes(data)))
+    except (zipfile.BadZipFile, OSError, ValueError):
+        return {"ok": False}
+    names = set(z.namelist())
+    styles = _style_tricks(z)
+    found = {"white": [], "tiny": [], "hidden": []}
+    counts = {"white": 0, "tiny": 0, "hidden": 0}
+    insertions = deletions = 0
+    for name in sorted(n for n in names if _PARTS.match(n)):
+        root = ET.fromstring(z.read(name))
+        insertions += sum(1 for _ in root.iter(W + "ins"))
+        deletions += sum(1 for _ in root.iter(W + "del"))
+        for para in root.iter(W + "p"):
+            ppr = para.find(W + "pPr")
+            pstyle = ppr.find(W + "pStyle") if ppr is not None else None
+            base = dict(styles.get(pstyle.get(W + "val"), {})) if pstyle is not None else {}
+            current: dict[str, list[str]] = {}
+            for run in para.iter(W + "r"):
+                rpr = run.find(W + "rPr")
+                tricks = dict(base)
+                rstyle = rpr.find(W + "rStyle") if rpr is not None else None
+                if rstyle is not None:
+                    tricks.update(styles.get(rstyle.get(W + "val"), {}))
+                own = _props(rpr)
+                if rpr is not None and rpr.find(W + "color") is not None and "white" not in own:
+                    tricks.pop("white", None)          # the run sets its own (visible) colour
+                if rpr is not None and rpr.find(W + "sz") is not None and "tiny" not in own:
+                    tricks.pop("tiny", None)
+                tricks.update(own)
+                text = "".join(t.text or "" for t in run.iter(W + "t"))
+                for kind in found:
+                    if tricks.get(kind) and text.strip():
+                        current.setdefault(kind, []).extend(text.split())
+                        counts[kind] += len(text.split())
+            for kind, ws in current.items():
+                if len(found[kind]) < 5:
+                    found[kind].append(_snippet(ws))
+
+    comments = 0
+    if "word/comments.xml" in names:
+        comments = sum(1 for _ in ET.fromstring(z.read("word/comments.xml")).iter(W + "comment"))
+
+    props: dict = {}
+    ns = {"dc": "http://purl.org/dc/elements/1.1/", "cp": "http://schemas.openxmlformats.org/package/2006/metadata/core-properties",
+          "dcterms": "http://purl.org/dc/terms/",
+          "ap": "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"}
+    if "docProps/core.xml" in names:
+        core = ET.fromstring(z.read("docProps/core.xml"))
+        for key, path in (("author", "dc:creator"), ("last_modified_by", "cp:lastModifiedBy"), ("revision", "cp:revision"),
+                          ("created", "dcterms:created"), ("modified", "dcterms:modified")):
+            el = core.find(path, ns)
+            if el is not None and (el.text or "").strip():
+                props[key] = el.text.strip()
+    if "docProps/app.xml" in names:
+        app = ET.fromstring(z.read("docProps/app.xml"))
+        for key, path in (("editing_minutes", "ap:TotalTime"), ("application", "ap:Application")):
+            el = app.find(path, ns)
+            if el is not None and (el.text or "").strip():
+                props[key] = el.text.strip()
+
+    return {"ok": True, "white": counts["white"], "tiny": counts["tiny"], "hidden": counts["hidden"],
+            "examples": found, "comments": comments, "insertions": insertions, "deletions": deletions,
+            "properties": props, "has_properties": "docProps/core.xml" in names}
+
+
+def history_notes(props: dict, words: int) -> list[str]:
+    """Plain facts about the file's history worth knowing before submitting. Codes, not verdicts."""
+    notes = []
+    rev = props.get("revision")
+    mins = props.get("editing_minutes")
+    if words >= 1000 and rev and rev.isdigit() and int(rev) <= 2:
+        notes.append("few_revisions")
+    if words >= 1000 and mins and mins.isdigit() and int(mins) <= 5:
+        notes.append("short_editing_time")
+    return notes
