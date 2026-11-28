@@ -516,6 +516,9 @@
   addSource('', '', $('#paper-sources'), $('#paper-add-source'));
   setMode(fromHash === 'ne' || fromHash === 'en' ? fromHash : (store.get('shroot-mode') || 'en'), false);
   if (!$$('input[name=mode]').some((r) => r.checked)) $$('input[name=mode]')[1].checked = true;
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Offline support unavailable:', e));
+  }
   if (typeof loadPyodide === 'function') boot();
   else { const l = $('#loading'); l.dataset.failed = '1'; l.textContent = t('load_failed'); l.classList.add('bad'); }
 })();
