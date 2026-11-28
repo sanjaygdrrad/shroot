@@ -82,6 +82,10 @@
         <div id="paper-sources" class="sources-list"></div>
         <button type="button" class="chip add" id="paper-add-source" data-t="add_source">+ Add another source</button>
       </details>
+      <div class="opt-check">
+        <label><input type="checkbox" id="open-search" checked> <span data-t="open_search">Also search Wikipedia and open research</span></label>
+        <span class="hint" data-t="open_search_hint">Sends up to 8 short phrases (8 words each) from your paper to Wikipedia and OpenAlex. Nothing else from your paper leaves your device.</span>
+      </div>
       <button class="run" id="paper-run" disabled data-t="paper_run">Check my paper</button>
       <ol class="steps" id="paper-steps" hidden aria-live="polite"></ol>
     </form>

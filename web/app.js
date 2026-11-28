@@ -11,7 +11,6 @@
 
   let lang = 'en';
   let py = null;
-  const loc = () => (lang === 'ne' ? 'ne-NP-u-nu-deva' : 'en');
   const digits = (x) => (lang === 'ne' ? String(x).replace(/\d/g, (d) => '०१२३४५६७८९'[d]) : String(x));
   const t = (k, o) => fmt(STR[lang][k] || STR.en[k] || k, o || {});
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -279,7 +278,14 @@
     out.innerHTML = simHTML(r, sources, false);
     out.focus({ preventScroll: true }); out.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
-  const pct = (v) => (Math.round(v * 10) / 10).toLocaleString(loc()) + '%';
+  const pct = (v) => digits((Math.round(v * 10) / 10).toLocaleString('en')) + '%';
+  // Dates and numbers are formatted by hand in Nepali: not every browser has Nepali locale data.
+  const NE_MONTHS = ['जनवरी', 'फेब्रुअरी', 'मार्च', 'अप्रिल', 'मे', 'जुन', 'जुलाई', 'अगस्ट', 'सेप्टेम्बर', 'अक्टोबर', 'नोभेम्बर', 'डिसेम्बर'];
+  function fmtDate(dt) {
+    if (lang !== 'ne') return dt.toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' });
+    const hh = String(dt.getHours()).padStart(2, '0'), mm = String(dt.getMinutes()).padStart(2, '0');
+    return digits(dt.getDate()) + ' ' + NE_MONTHS[dt.getMonth()] + ' ' + digits(dt.getFullYear()) + ', ' + digits(hh + ':' + mm);
+  }
   function simHTML(r, sources, inReport) {
     const pid = inReport ? 'rp' : 'p';
     const warn = r.legacy_font.draft || r.legacy_font.sources.some(Boolean)
@@ -290,11 +296,12 @@
     } else {
       head = '<div class="verdict ' + (r.percent > 0 ? 'warn' : 'ok') + '"><span class="big">' + pct(r.percent) + '</span> ' + esc(t('sim_big')) +
         (r.percent_quoted > 0 ? '<small>+ ' + pct(r.percent_quoted) + ' ' + esc(t('sim_big_q')) + '</small>' : '') +
-        '<small>' + esc(t('words_checked', { n: r.words.toLocaleString(loc()) })) + '</small></div>' +
+        '<small>' + esc(t('words_checked', { n: digits(r.words.toLocaleString('en')) })) + '</small></div>' +
         '<p class="note">' + esc(t('sim_percent_rule')) + '</p>';
     }
-    const bars = r.per_source.map((s, i) =>
-      '<li class="c' + (i % 6) + '"><span class="sname">' + esc(s.name) + (s.kind === 'abstract' ? ' <small>(' + esc(t('kind_abstract')) + ')</small>' : '') + '</span><span class="bar"><span style="width:' + Math.min(100, s.percent + s.percent_quoted) + '%"></span></span><span class="sval">' + pct(s.percent) +
+    const kindLabel = { abstract: 'kind_abstract', wikipedia: 'kind_wikipedia', open: 'kind_open' };
+    const bars = r.per_source.map((s, i) => (['wikipedia', 'open'].includes(s.kind) && !(s.percent + s.percent_quoted)) ? '' :
+      '<li class="c' + (i % 6) + '"><span class="sname">' + esc(s.name) + (kindLabel[s.kind] ? ' <small>(' + esc(t(kindLabel[s.kind])) + ')</small>' : '') + '</span><span class="bar"><span style="width:' + Math.min(100, s.percent + s.percent_quoted) + '%"></span></span><span class="sval">' + pct(s.percent) +
       (s.percent_quoted ? ' <small>(+' + pct(s.percent_quoted) + ' “ ”)</small>' : '') + '</span></li>').join('');
     const text = r.segments.map((s) => {
       if (s.skipped) return '<span class="skipped">' + esc(s.text) + '</span>';
@@ -355,7 +362,46 @@
     el.innerHTML = list.map((k, i) => '<li class="' + (i < current ? 'done' : i === current ? 'now' : '') + '">' +
       (i < current ? '✓ ' : i === current ? '◌ ' : '') + esc(t(k, stepProgress[i] || {})) + '</li>').join('');
   }
-  const STEPS = ['step_read', 'step_refs', 'step_abs', 'step_cmp'];
+  const STEPS_ALL = ['step_read', 'step_refs', 'step_abs', 'step_open', 'step_cmp'];
+
+  // Open sources: exact-phrase search on Wikipedia (Nepali Wikipedia for Devanagari phrases) and
+  // keyword search on OpenAlex. Only the probe phrases are sent; everything is compared on the device.
+  const MAX_WIKI_PAGES = 6;
+  const wikiApi = (host) => 'https://' + host + '.wikipedia.org/w/api.php?format=json&origin=*&';
+  async function fetchOpenSources(probes, onProgress) {
+    const pages = new Map(), works = new Map(), tasks = [];
+    let wikiOk = false, oaOk = false;            // did at least one search reach the service?
+    probes.forEach((p) => {
+      const host = p.script === 'deva' ? 'ne' : 'en';
+      tasks.push(async () => {
+        try {
+          const r = await getJSON(wikiApi(host) + 'action=query&list=search&srlimit=2&srsearch=' + encodeURIComponent('"' + p.phrase + '"'));
+          if (r.data) wikiOk = true;
+          ((r.data && r.data.query && r.data.query.search) || []).forEach((h) => {
+            const key = host + '|' + h.title;
+            if (pages.size < MAX_WIKI_PAGES && !pages.has(key)) pages.set(key, { lang: host, title: h.title, text: '' });
+          });
+        } catch (e) { /* a failed search only means fewer sources */ }
+      });
+      tasks.push(async () => {
+        try {
+          const r = await getJSON('https://api.openalex.org/works?per-page=3&select=id,doi,display_name,publication_year,authorships,abstract_inverted_index&search=' + encodeURIComponent(p.phrase));
+          if (r.data) oaOk = true;
+          ((r.data && r.data.results) || []).forEach((w) => { if (w.abstract_inverted_index && !works.has(w.id)) works.set(w.id, w); });
+        } catch (e) { /* same */ }
+      });
+    });
+    await pool(tasks, 3, (d) => onProgress(d, tasks.length));
+    const list = Array.from(pages.values());
+    await pool(list.map((pg) => async () => {
+      try {
+        const r = await getJSON(wikiApi(pg.lang) + 'action=query&prop=extracts&explaintext=1&exlimit=1&redirects=1&titles=' + encodeURIComponent(pg.title));
+        const first = Object.values((r.data && r.data.query && r.data.query.pages) || {})[0];
+        pg.text = first && first.extract ? first.extract.slice(0, 80000) : '';
+      } catch (e) { pg.text = ''; }
+    }), 3, () => {});
+    return { wiki_pages: list.filter((pg) => pg.text), open_works: Array.from(works.values()), wikiOk, oaOk };
+  }
   const nextFrame = () => new Promise((ok) => setTimeout(ok, 30));
 
   async function fetchWorks(dois) {
@@ -377,6 +423,8 @@
     const text = paperText.value, out = $('#paper-out'), btn = $('#paper-run');
     if (!text.trim()) { paperWarn.hidden = false; paperWarn.classList.add('bad'); paperWarn.textContent = t('paper_need'); return; }
     btn.disabled = true; out.hidden = true;
+    const openSearch = $('#open-search').checked;
+    const STEPS = STEPS_ALL.filter((k) => openSearch || k !== 'step_open');
     try {
       steps(STEPS, 0); await nextFrame();
       const plan = call('plan_paper', { text });
@@ -386,46 +434,132 @@
       const found = Object.keys(dois);
       Object.values(searches).forEach((s) => (s && s.crossref || []).forEach((it) => found.push(it.DOI)));
       const works = await fetchWorks(found);
-      steps(STEPS, 3); await nextFrame();
+      let open = { wiki_pages: [], open_works: [], wikiOk: false, oaOk: false };
+      if (openSearch && plan.probes.length) {
+        steps(STEPS, 3, { done: 0, total: plan.probes.length * 2 });
+        open = await fetchOpenSources(plan.probes, (d, n) => steps(STEPS, 3, { done: d, total: n }));
+      }
+      steps(STEPS, STEPS.length - 1); await nextFrame();
       const extra = $$('.source', $('#paper-sources')).map((el, i) => ({ name: $('.src-name', el).value.trim() || t('source_n', { n: i + 1 }), text: $('.src-text', el).value }))
         .filter((s) => s.text.trim());
-      const rep = call('paper_report', { text, dois, searches, works, extra_sources: extra, lang, docx: paperDocx });
-      steps(STEPS, 4);
-      renderReport(rep, fileLabel.hidden ? '' : fileLabel.textContent.replace('✓ ', ''));
+      const rep = call('paper_report', { text, dois, searches, works, extra_sources: extra, lang, docx: paperDocx, wiki_pages: open.wiki_pages, open_works: open.open_works });
+      rep.open_search = { on: openSearch, probes: plan.probes.length, wiki: open.wiki_pages.length, works: open.open_works.length, wikiOk: open.wikiOk, oaOk: open.oaOk };
+      steps(STEPS, STEPS.length);
+      renderReport(rep, fileLabel.hidden ? '' : fileLabel.textContent.replace('✓ ', ''), await sha256(text));
     } catch (err) {
       console.error(err); paperWarn.hidden = false; paperWarn.classList.add('bad'); paperWarn.textContent = t('load_failed');
     } finally { btn.disabled = false; }
   });
 
-  function renderReport(r, fileName) {
+  async function sha256(text) {
+    try {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) { return ''; }                      // only available on https and localhost
+  }
+
+  // Page 1: the one-page summary sheet (document details, results table, top sources).
+  function sheetHTML(r, fileName, fp, num) {
+    const sim = r.similarity, refs = r.references, c = r.citations, g = r.integrity, d = g.docx;
+    const sources = sim.per_source;
+    const sumBy = (kind, quoted) => sources.filter((x) => x.kind === kind).reduce((n, x) => n + (quoted ? x.matched_words_quoted : x.matched_words), 0);
+    const share = (w) => (r.words ? pct(100 * w / r.words) : pct(0));
+    const st = (k) => '<span class="st st-' + k + '">' + esc(t('st_' + k)) + '</span>';
+    const row = (label, result, status) => '<tr><th scope="row">' + esc(label) + '</th><td>' + result + '</td><td>' + st(status) + '</td></tr>';
+    const group = (label) => '<tr class="grp"><th colspan="3" scope="colgroup">' + esc(label) + '</th></tr>';
+    const n = (x) => esc(num(x));
+    const date = fmtDate(new Date());
+    const unquotedPassages = sim.passages.filter((p) => !p.quoted).length;
+    // Open-source rows say what really happened: searched, not searched, nothing to search, or the search failed.
+    const os = r.open_search || { on: false };
+    const openRow = (label, kind, okKey) => {
+      if (!os.on) return row(label, esc(t('not_searched')), 'info');
+      if (!os.probes) return row(label, esc(t('no_probes')), 'info');
+      if (!os[okKey]) return row(label, esc(t('not_reached')), 'review');
+      return row(label, share(sumBy(kind)), sumBy(kind) ? 'review' : 'ok');
+    };
+
+    let rows = group(t('g_sim')) +
+      row(t('m_sim_overall'), '<b>' + pct(sim.percent) + '</b>', sim.percent > 0 ? 'review' : 'ok') +
+      row(t('m_sim_abs'), share(sumBy('abstract')), sumBy('abstract') ? 'review' : 'ok') +
+      row(t('m_sim_yours'), share(sumBy('yours')), sumBy('yours') ? 'review' : 'ok') +
+      openRow(t('m_sim_wiki'), 'wikipedia', 'wikiOk') + openRow(t('m_sim_open'), 'open', 'oaOk') +
+      row(t('m_sim_quoted'), pct(sim.percent_quoted), 'info') +
+      row(t('m_passages'), n(unquotedPassages), unquotedPassages ? 'review' : 'ok') +
+      row(t('m_sources'), n(sources.length), 'info') +
+      row(t('m_quotes'), pct(r.quotation_share), 'info');
+
+    rows += group(t('g_refs'));
+    if (r.has_reference_list) {
+      const order = [['verified', 'ok'], ['found_without_doi', 'review'], ['check_details', 'review'], ['doi_mismatch', 'fix'],
+        ['doi_not_found', 'fix'], ['not_found_online', 'review'], ['could_not_read', 'review'], ['unchecked', 'review']];
+      rows += row(t('m_refs_total'), n(refs.results.length), 'info');
+      order.forEach(([k, bad]) => {
+        const v = refs.counts[k] || 0;
+        if (v || ['verified', 'doi_mismatch', 'doi_not_found', 'check_details'].includes(k)) rows += row(refs.icons[k] + ' ' + refs.labels[k], n(v), v ? bad : 'ok');
+      });
+      rows += group(t('g_cites')) +
+        row(t('m_cites_found'), n(c.citations), c.citations ? 'info' : 'review') +
+        row(t('m_cites_style'), esc(t(c.style === 'numbered' ? 'style_numbered' : 'style_author')), 'info') +
+        row(t('m_cites_missing'), n(c.missing.length), c.missing.length ? 'fix' : 'ok') +
+        row(t('m_cites_uncited'), n(c.uncited.length), c.uncited.length ? 'review' : 'ok') +
+        (c.style === 'numbered' ? '' : row(t('m_cites_year'), n(c.year_mismatch.length), c.year_mismatch.length ? 'fix' : 'ok'));
+    } else {
+      rows += row(t('m_refs_total'), esc(t('no_list')), 'review');
+    }
+
+    const hiddenWords = d ? d.white + d.tiny + d.hidden : 0;
+    const leftovers = d ? d.comments + d.insertions + d.deletions : 0;
+    rows += group(t('g_integ')) +
+      row(t('m_inv'), n(g.text.invisible), g.text.invisible ? 'fix' : 'ok') +
+      row(t('m_mixed'), n(g.text.mixed_words), g.text.mixed_words ? 'fix' : 'ok') +
+      row(t('m_spaces'), n(g.text.odd_spaces), g.text.odd_space_examples.length ? 'review' : 'ok') +
+      row(t('m_hidden_words'), d ? n(hiddenWords) : esc(t('na_docx')), d ? (hiddenWords ? 'fix' : 'ok') : 'info') +
+      row(t('m_leftovers'), d ? n(leftovers) : esc(t('na_docx')), d ? (leftovers ? 'review' : 'ok') : 'info');
+
+    const top = sources.map((x, i) => ({ ...x, i })).filter((x) => x.matched_words + x.matched_words_quoted > 0)
+      .sort((a, b) => (b.matched_words + b.matched_words_quoted) - (a.matched_words + a.matched_words_quoted)).slice(0, 5);
+    const topRows = top.length ? top.map((x, k) => '<tr><td class="num">' + digits(k + 1) + '</td><td><span class="dot c' + (x.i % 6) + '"></span>' +
+        (x.url ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.name) + '</a>' : esc(x.name)) + '</td><td>' +
+        esc(t({ abstract: 'type_abstract', wikipedia: 'type_wikipedia', open: 'type_open' }[x.kind] || 'type_yours')) + '</td><td class="num">' + n(x.matched_words + x.matched_words_quoted) + '</td><td class="num">' +
+        pct(x.percent + x.percent_quoted) + '</td></tr>').join('')
+      : '<tr><td colspan="5">' + esc(t('top_none')) + '</td></tr>';
+
+    return '<div class="sheet">' +
+      '<div class="sheet-head"><div><p class="rep-kicker">स्रोत · Shroot</p><h2>' + esc(t('sheet_title')) + '</h2></div>' +
+      '<div class="index-box"><span class="index-num">' + (sources.length ? pct(sim.percent) : '–') + '</span><span class="index-l">' + esc(t('overall_sim')) + '</span></div></div>' +
+      '<table class="kv"><caption>' + esc(t('doc_h')) + '</caption>' +
+      '<tr><th scope="row">' + esc(t('d_file')) + '</th><td>' + esc(fileName || t('d_pasted')) + '</td><th scope="row">' + esc(t('d_mode')) + '</th><td>' + esc(t('d_mode_val')) + '</td></tr>' +
+      '<tr><th scope="row">' + esc(t('d_words')) + '</th><td>' + n(r.words) + '</td><th scope="row">' + esc(t('d_date')) + '</th><td>' + esc(date) + '</td></tr>' +
+      '<tr><th scope="row">' + esc(t('d_fp')) + '</th><td class="fp" colspan="1">' + esc(fp || '—') + '</td><th scope="row">' + esc(t('d_version')) + '</th><td>Shroot v' + esc(r.version) + '</td></tr>' +
+      '</table>' +
+      '<table class="metrics"><caption>' + esc(t('m_h')) + '</caption><thead><tr><th scope="col">' + esc(t('m_check')) + '</th><th scope="col">' + esc(t('m_result')) +
+      '</th><th scope="col">' + esc(t('m_status')) + '</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<table class="top-src"><caption>' + esc(t('top_h')) + '</caption><thead><tr><th scope="col">#</th><th scope="col">' + esc(t('t_source')) + '</th><th scope="col">' +
+      esc(t('t_type')) + '</th><th scope="col" class="num">' + esc(t('t_words')) + '</th><th scope="col" class="num">' + esc(t('t_share')) + '</th></tr></thead><tbody>' + topRows + '</tbody></table>' +
+      '<p class="sheet-scope">' + esc(t('sheet_scope')) + '</p>' +
+      '<p class="sheet-foot">sanjaygdrrad.github.io/shroot · Shroot v' + esc(r.version) + '</p>' +
+      '</div>';
+  }
+
+  function renderReport(r, fileName, fp) {
     const out = $('#paper-out');
     const sim = r.similarity, refs = r.references, c = r.citations;
     const sources = sim.per_source;
-    const problems = ['doi_mismatch', 'doi_not_found', 'check_details'].reduce((n, k) => n + (refs.counts[k] || 0), 0);
-    const citeIssues = c.missing.length + c.year_mismatch.length + c.uncited.length;
-    const date = new Date().toLocaleDateString(lang === 'ne' ? 'ne-NP-u-nu-deva' : 'en-GB', { year: 'numeric', month: 'long', day: 'numeric' });
-    const num = (n) => Number(n).toLocaleString(loc());
-    const card = (cls, big, label, sub) => '<div class="sum ' + cls + '"><span class="sum-big">' + big + '</span><span class="sum-l">' + esc(label) + '</span><span class="sum-s">' + esc(sub) + '</span></div>';
-    const nAbs = r.abstracts_compared, nYours = sources.length - nAbs;
+    const num = (n) => digits(Number(n).toLocaleString('en'));
+    const nAbs = r.abstracts_compared, nYours = sources.filter((x) => x.kind === 'yours').length;
 
-    let html = '<div class="rep-head"><div><p class="rep-kicker">स्रोत · Shroot</p><h2>' + esc(t('rep_title')) + '</h2>' +
-      (fileName ? '<p class="rep-file">' + esc(fileName) + '</p>' : '') +
-      '<p class="rep-meta">' + esc(t('rep_meta', { words: num(r.words), date })) + '</p></div>' +
-      '<button type="button" class="chip print" id="rep-print">🖨 ' + esc(t('rep_print')) + '</button></div>';
-
-    html += '<div class="summary">' +
-      (sources.length ? card(sim.percent >= 15 ? 'bad' : sim.percent > 0 ? 'warn' : 'ok', pct(sim.percent), t('card_sim'), t(sources.length === 1 ? 'card_sim_sub1' : 'card_sim_sub', { n: num(sources.length) }))
-                      : card('', '–', t('card_sim'), t('card_sim_none'))) +
-      (r.has_reference_list ? card(problems ? 'bad' : 'ok', num(problems), t('card_refs'), t('card_refs_sub', { n: num(refs.results.length) })) : '') +
-      (r.has_reference_list ? card(citeIssues ? 'warn' : 'ok', num(citeIssues), t('card_cites'), t('card_cites_sub', { n: num(c.citations) })) : '') +
-      card(r.quotation_share > 25 ? 'warn' : 'ok', pct(r.quotation_share), t('card_quotes'), t('card_quotes_sub')) +
-      card(r.integrity.warnings ? 'bad' : 'ok', num(r.integrity.warnings), t('card_integ'), t('card_integ_sub')) +
-      '</div>';
+    let html = '<div class="rep-actions"><button type="button" class="chip print" id="rep-print-1">🖨 ' + esc(t('pdf_summary')) + '</button>' +
+      '<button type="button" class="chip print" id="rep-print-all">🖨 ' + esc(t('pdf_full')) + '</button></div>';
+    html += sheetHTML(r, fileName, fp, num);
+    html += '<div class="rep-details"><h2 class="details-h">' + esc(t('details_h')) + '</h2>';
     if (!r.has_reference_list) html += '<p class="warn bad">' + esc(t('no_ref_list')) + '</p>';
 
     // 1 · similarity
     html += '<section class="rep-sec"><h2>' + esc(t('sec_sim')) + '</h2><p class="note">' +
-      esc(t('sim_scope', { a: num(nAbs), b: nYours ? t('sim_scope_b', { m: num(nYours) }) : '' })) + ' ' + esc(t('sim_percent_rule')) + '</p>' +
+      esc(t('sim_scope', { a: num(nAbs), b: nYours ? t('sim_scope_b', { m: num(nYours) }) : '' })) +
+      (r.open_search && r.open_search.on && (r.open_search.wikiOk || r.open_search.oaOk) ? ' ' + esc(t('sim_scope_open', { p: num(r.open_search.probes), w: num(r.open_search.wiki), o: num(r.open_search.works) })) : '') +
+      ' ' + esc(t('sim_percent_rule')) + '</p>' +
       (sim.passages.length ? simHTML(sim, sources, true) : '<div class="verdict ok"><strong>' + esc(t('sim_zero')) + '</strong></div>' + simHTML(sim, sources, true)) +
       '</section>';
 
@@ -446,6 +580,7 @@
     }
     html += '<section class="rep-sec"><h2>' + esc(t('sec_integ')) + '</h2>' + integrityHTML(r.integrity, num) + '</section>';
     html += '<section class="rep-sec about"><h2>' + esc(t('sec_about')) + '</h2><p>' + esc(t('about_report')) + '</p><p class="note">https://sanjaygdrrad.github.io/shroot/</p></section>';
+    html += '</div>';
 
     out.hidden = false; out.innerHTML = html;
     const copyBtn = $('#integ-copy', out);
@@ -453,7 +588,12 @@
       try { await navigator.clipboard.writeText(r.integrity.cleaned); copyBtn.textContent = t('integ_copied'); }
       catch (e) { const ta = $('#integ-cleaned', out); ta.hidden = false; ta.select(); }
     });
-    $('#rep-print').addEventListener('click', () => {
+    $('#rep-print-1').addEventListener('click', () => {
+      document.body.classList.add('print-summary');
+      window.print();
+    });
+    $('#rep-print-all').addEventListener('click', () => {
+      document.body.classList.remove('print-summary');
       $$('details.textview', out).forEach((d) => { d.open = true; });
       window.print();
     });
@@ -462,7 +602,7 @@
 
   function showProp(k, v) {
     if ((k === 'created' || k === 'modified') && !isNaN(Date.parse(v))) {
-      return new Date(v).toLocaleString(lang === 'ne' ? 'ne-NP-u-nu-deva' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+      return fmtDate(new Date(v));
     }
     return k === 'revision' || k === 'editing_minutes' ? digits(v) : v;
   }
@@ -510,6 +650,8 @@
     }
     return h;
   }
+
+  window.addEventListener('afterprint', () => document.body.classList.remove('print-summary'));
 
   // ---------- start ----------
   const fromHash = location.hash.replace('#', '');
