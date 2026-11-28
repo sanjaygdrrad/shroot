@@ -102,3 +102,21 @@ def test_paper_report():
     assert [m["author"] for m in rep["citations"]["missing"]] == ["Khadka"]
     assert len(rep["citations"]["uncited"]) == 3                     # Doe, Thapa, अधिकारी are never cited
     assert rep["quotation_share"] == 0.0
+
+
+def test_paper_report_includes_integrity():
+    import io
+    import zipfile
+    from shroot.portal import paper_report
+    rep = paper_report(PAPER.replace("Radio is trusted", "Radio​ is trusted"), {}, {}, {}, [], "en")
+    integ = rep["integrity"]
+    assert integ["text"]["invisible"] == 1 and integ["warnings"] == 1 and "​" not in integ["cleaned"]
+    assert integ["docx"] is None
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+                   "<w:p><w:r><w:rPr><w:vanish/></w:rPr><w:t>hidden words</w:t></w:r></w:p></w:body></w:document>")
+    integ = paper_report(PAPER, docx=buf.getvalue())["integrity"]
+    assert integ["docx"]["hidden"] == 2 and integ["warnings"] == 1 and integ["cleaned"] is None
+    assert paper_report(PAPER, docx=b"broken")["integrity"]["docx"] is None

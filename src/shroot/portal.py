@@ -15,6 +15,7 @@ import unicodedata
 
 from .checker import ICON, TEXT, check_reference, search_query
 from .lookup import PrefetchedLookup, abstract_from_openalex, record_from_crossref, record_from_openalex
+from .integrity import check_text, clean_text, history_notes, inspect_docx
 from .paper import cross_check, quotation_share, read_paper
 from .references import Reference, parse_references
 from .similarity import compare, segments
@@ -78,8 +79,9 @@ def plan_paper(text: str) -> dict:
 
 
 def paper_report(text: str, dois: dict | None = None, searches: dict | None = None, works: dict | None = None,
-                 extra_sources: list | None = None, lang: str = "en") -> dict:
-    """The full report. works: {doi: OpenAlex work} for abstracts (DOIs from the references and from search matches)."""
+                 extra_sources: list | None = None, lang: str = "en", docx: bytes | None = None) -> dict:
+    """The full report. works: {doi: OpenAlex work} for abstracts (DOIs from the references and from search matches).
+    docx: the original Word file's bytes, when the paper was opened from one (for hidden-text and history checks)."""
     p = read_paper(text)
     refs, checks = _results(p.references, _lookup(dois, searches, lang), lang)
     works = {k.lower(): v for k, v in (works or {}).items() if v}
@@ -114,7 +116,19 @@ def paper_report(text: str, dois: dict | None = None, searches: dict | None = No
         "similarity": sim,
         "abstracts_compared": sum(1 for m in meta if m["kind"] == "abstract"),
         "quotation_share": quotation_share(p.body),
+        "integrity": integrity_report(text, docx, sim["words"]),
     }
+
+
+def integrity_report(text: str, docx: bytes | None = None, words: int = 0) -> dict:
+    t = check_text(text)
+    d = inspect_docx(docx) if docx is not None else None
+    if d is not None and not d.get("ok"):
+        d = None
+    warnings = sum([t["invisible"] > 0, t["mixed_words"] > 0, bool(t["odd_space_examples"]),
+                    bool(d and (d["white"] or d["tiny"] or d["hidden"])), bool(d and (d["comments"] or d["insertions"] or d["deletions"]))])
+    return {"text": t, "docx": d, "history": history_notes(d["properties"], words) if d else [],
+            "warnings": warnings, "cleaned": clean_text(text) if t["invisible"] or t["odd_space_examples"] or t["mixed_words"] else None}
 
 
 def looks_like_legacy_font(text: str) -> bool:

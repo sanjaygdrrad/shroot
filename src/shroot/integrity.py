@@ -46,7 +46,9 @@ def _script(c: str) -> str | None:
 
 LOOKALIKE_SCRIPTS = {"CYRILLIC", "GREEK", "ARMENIAN", "CHEROKEE", "FULLWIDTH", "MATHEMATICAL"}
 # Cyrillic and Greek letters that look exactly like Latin ones
-HOMOGLYPHS = set("аеорсухіјѕһԁԛԝАВЕКМНОРСТХІЈЅ") | set("ΑΒΕΖΗΙΚΜΝΟΡΤΥΧον")
+TO_LATIN = dict(zip("аеорсухіјѕһԁԛԝАВЕКМНОРСТХІЈЅ" "ΑΒΕΖΗΙΚΜΝΟΡΤΥΧον",
+                    "aeopcyxijshdqwABEKMHOPCTXIJS" "ABEZHIKMNOPTYXov"))
+HOMOGLYPHS = set(TO_LATIN)
 
 
 def _context(text: str, i: int, j: int | None = None, width: int = 30) -> str:
@@ -55,6 +57,27 @@ def _context(text: str, i: int, j: int | None = None, width: int = 30) -> str:
     show = "".join("⟦·⟧" if (c in INVISIBLE or c in JOINERS) else ("⟦␣⟧" if c in ODD_SPACES else c)
                    for c in text[a:b])
     return ("…" if a else "") + " ".join(show.split()) + ("…" if b < len(text) else "")
+
+
+def _mostly_latin(text: str) -> bool:
+    letters = [s for s in map(_script, text) if s]
+    return bool(letters) and letters.count("LATIN") / len(letters) > 0.8
+
+
+def _disguised_words(text: str):
+    """Words written with look-alike letters: mixed with Latin, fullwidth/maths letters, or (in Latin
+    text) a whole word typed in Cyrillic/Greek letters that all look Latin."""
+    mostly_latin = _mostly_latin(text)
+    for m in re.finditer(r"[^\W\d_]+", text):
+        word = m.group(0)
+        scripts = {s for s in map(_script, word) if s}
+        odd = scripts & LOOKALIKE_SCRIPTS
+        if not odd:
+            continue
+        disguised = mostly_latin and odd <= {"CYRILLIC", "GREEK"} and "LATIN" not in scripts and \
+            len(word) > 1 and all(c in HOMOGLYPHS for c in word)
+        if "LATIN" in scripts or "FULLWIDTH" in odd or "MATHEMATICAL" in odd or disguised:
+            yield m, scripts, odd
 
 
 def check_text(text: str, max_examples: int = 5) -> dict:
@@ -75,19 +98,12 @@ def check_text(text: str, max_examples: int = 5) -> dict:
             if len(space_examples) < max_examples:
                 space_examples.append(_context(text, i))
 
-    letters = [s for s in map(_script, text) if s]
-    mostly_latin = bool(letters) and letters.count("LATIN") / len(letters) > 0.8
     mixed: list[dict] = []
-    for m in re.finditer(r"[^\W\d_]+", text):
+    for m, scripts, odd in _disguised_words(text):
         word = m.group(0)
-        scripts = {s for s in map(_script, word) if s}
-        odd = scripts & LOOKALIKE_SCRIPTS
-        disguised = mostly_latin and odd <= {"CYRILLIC", "GREEK"} and "LATIN" not in scripts and \
-            len(word) > 1 and all(c in HOMOGLYPHS for c in word)          # a whole word typed in look-alikes
-        if odd and ("LATIN" in scripts or "FULLWIDTH" in odd or "MATHEMATICAL" in odd or disguised):
-            mixed.append({"word": word, "scripts": sorted(scripts),
-                          "letters": sorted({c for c in word if _script(c) in odd}),
-                          "context": _context(text, m.start(), m.end())})
+        mixed.append({"word": word, "scripts": sorted(scripts),
+                      "letters": sorted({c for c in word if _script(c) in odd}),
+                      "context": _context(text, m.start(), m.end())})
 
     return {
         "invisible": sum(invisible.values()), "invisible_kinds": invisible, "invisible_examples": examples,
@@ -98,7 +114,14 @@ def check_text(text: str, max_examples: int = 5) -> dict:
 
 
 def clean_text(text: str) -> str:
-    """The text with planted characters removed and odd spaces made normal (Nepali joiners kept)."""
+    """The text with planted characters removed, odd spaces made normal and look-alike letters in
+    disguised words turned back into Latin letters (Nepali joiners and real foreign words kept)."""
+    fixes = []
+    for m, _, _ in _disguised_words(text):
+        fixed = "".join(TO_LATIN.get(c, c) for c in unicodedata.normalize("NFKC", m.group(0)))
+        fixes.append((m.start(), m.end(), fixed))
+    for a, b, fixed in reversed(fixes):
+        text = text[:a] + fixed + text[b:]
     out = []
     for i, c in enumerate(text):
         if c in INVISIBLE or 0xE0000 <= ord(c) <= 0xE007F:

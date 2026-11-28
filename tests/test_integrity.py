@@ -138,3 +138,12 @@ def test_comments_tracked_changes_and_properties():
 def test_missing_properties_and_bad_files():
     assert inspect_docx(make_docx(para(run("x")), core=None))["has_properties"] is False
     assert inspect_docx(b"not a zip") == {"ok": False}
+
+
+def test_clean_text_turns_lookalikes_back_into_latin_but_keeps_real_foreign_words():
+    assert clean_text("Community rаdio and chаnnel, HΟ") == "Community radio and channel, HO"
+    assert clean_text("This is ｐｌａｉｎ and 𝐛𝐨𝐥𝐝 text") == "This is plain and bold text"
+    text = "Sources include Москва reports and the Greek letter α in formulas."
+    assert clean_text(text) == text
+    disguised = "The research сорре shows that radio helps people in rural areas during the floods every year."
+    assert "coppe" in clean_text(disguised)
