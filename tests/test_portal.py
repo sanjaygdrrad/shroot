@@ -98,6 +98,9 @@ def test_paper_report():
     assert rep["abstracts_compared"] == 1
     srcs = rep["similarity"]["per_source"]
     assert srcs[0]["kind"] == "abstract" and srcs[0]["name"] == "LeCun 2015" and srcs[0]["percent"] > 0
+    assert srcs[0]["matched_words"] == round(srcs[0]["percent"] * rep["words"] / 100) and srcs[0]["matched_words_quoted"] == 0
+    from shroot import __version__
+    assert rep["version"] == __version__
     assert srcs[1]["kind"] == "yours"
     assert [m["author"] for m in rep["citations"]["missing"]] == ["Khadka"]
     assert len(rep["citations"]["uncited"]) == 3                     # Doe, Thapa, अधिकारी are never cited
@@ -120,3 +123,55 @@ def test_paper_report_includes_integrity():
     integ = paper_report(PAPER, docx=buf.getvalue())["integrity"]
     assert integ["docx"]["hidden"] == 2 and integ["warnings"] == 1 and integ["cleaned"] is None
     assert paper_report(PAPER, docx=b"broken")["integrity"]["docx"] is None
+
+
+WIKI_TEXT = ("Community radio is a radio service offering a third model of radio broadcasting in addition to commercial "
+             "and public broadcasting. Community stations serve geographic communities and communities of interest, and "
+             "they broadcast content that is popular and relevant to a local audience but often overlooked by larger broadcasters.")
+UNCITED = ("Flash floods in the Himalayan foothills develop within hours of intense rainfall, leaving downstream villages "
+           "very little time to evacuate before the water arrives at their settlements and farmland.")
+
+
+def oa_work(text, doi, title, author="Rai", year=2019):
+    inv: dict = {}
+    for i, w in enumerate(text.split()):
+        inv.setdefault(w, []).append(i)
+    return {"id": "https://openalex.org/W1", "doi": f"https://doi.org/{doi}" if doi else None, "display_name": title,
+            "publication_year": year, "authorships": [{"author": {"display_name": f"Asha {author}"}}],
+            "abstract_inverted_index": inv}
+
+
+def test_plan_paper_includes_probe_phrases():
+    from shroot.portal import plan_paper
+    probes = plan_paper(PAPER)["probes"]
+    assert probes and all(len(p["phrase"].split()) == 8 for p in probes)
+
+
+def test_open_sources_in_the_report():
+    from shroot.portal import paper_report
+    paper = ("Introduction\n\n" + "My own words about floods in Nepal and how people hear warnings. " * 6 +
+             "Community stations serve geographic communities and communities of interest across the hills. "
+             "Flash floods in the Himalayan foothills develop within hours of intense rainfall in many districts. "
+             "Commercial and public broadcasting exist too.\n\nReferences\n\n" + REFS)
+    rep = paper_report(paper, {}, {}, {}, [], "en",
+                       wiki_pages=[{"lang": "en", "title": "Community radio", "text": WIKI_TEXT},
+                                   {"lang": "en", "title": "Community radio", "text": WIKI_TEXT},      # duplicate
+                                   {"lang": "en", "title": "Stub", "text": "Too short."}],
+                       open_works=[oa_work(UNCITED, "10.5555/flash", "Flash floods in the Himalaya"),
+                                   oa_work(UNCITED, "10.1038/nature14539", "Deep learning")])       # cited: skipped
+    ps = rep["similarity"]["per_source"]
+    assert [p["kind"] for p in ps] == ["wikipedia", "open"]
+    assert ps[0]["name"] == "Wikipedia (en): Community radio" and ps[0]["url"] == "https://en.wikipedia.org/wiki/Community_radio"
+    assert ps[1]["name"] == "Rai 2019: Flash floods in the Himalaya" and ps[1]["url"] == "https://doi.org/10.5555/flash"
+    assert ps[0]["matched_words"] >= 8 and ps[1]["matched_words"] >= 8
+    # "Commercial and public broadcasting" (4 words) is too short to count for a wide-search source
+    assert all(p["words"] >= 8 for p in rep["similarity"]["passages"])
+
+
+def test_nepali_wikipedia_link():
+    from shroot.portal import paper_report
+    text = "नेपालको राष्ट्रिय फूल लालीगुराँस हो र यो हिमालयको पहाडी भेगमा फुल्छ। " * 4
+    rep = paper_report("परिचय\n" + text, wiki_pages=[{"lang": "ne", "title": "लालीगुराँस", "text": text * 2}], lang="ne")
+    p = rep["similarity"]["per_source"][0]
+    assert p["kind"] == "wikipedia" and p["url"] == "https://ne.wikipedia.org/wiki/%E0%A4%B2%E0%A4%BE%E0%A4%B2%E0%A5%80%E0%A4%97%E0%A5%81%E0%A4%B0%E0%A4%BE%E0%A4%81%E0%A4%B8"
+    assert p["percent"] > 50
