@@ -8,7 +8,7 @@ Shroot helps students at Nepali universities (Bachelor's, Master's, MPhil and Ph
 
 Choose **नेपाली पेपर** or **English paper**. The whole interface, the messages and the text matching follow your choice. No account, no upload. It works on a phone.
 
-> **Status:** v0.3. **Whole-paper report**: open your thesis (.docx or .pdf) and get one report covering references, citations, similarity and quotations.
+> **Status:** v0.4. **Whole-paper report** (references, citations, similarity, quotations and **text integrity**), installable on phones, works offline after the first visit.
 
 ## Whole-paper report (web app, ★ tab)
 Open your paper or paste it. Shroot finds the reference list itself and gives one printable report (save it as a PDF for your supervisor):
@@ -19,6 +19,7 @@ Open your paper or paste it. Shroot finds the reference list itself and gives on
 | **1 · Similarity** | Passages too close to the **abstracts of the works you cite** (fetched automatically from OpenAlex and Crossref), plus any full-text sources you add, side by side |
 | **2 · References** | Every reference checked: invented DOIs, DOIs of other papers, wrong years, missing DOIs |
 | **3 · Citations** | Cited in the text but missing from the reference list; listed but never cited; years that don't match. Reads APA/Harvard, narrative ("Sharma (2021)"), numbered ([1]) and Nepali citations ((शर्मा, २०७८)) |
+| **4 · Text integrity** | Tricks that hide copying, which some "humanizer" tools add without telling you: invisible characters, look-alike letters from other alphabets (Cyrillic "а" for Latin "a"), unusual spaces, and in Word files white, tiny (≤ 2 pt) or hidden text, plus leftover comments, tracked changes and the file's properties. Offers a cleaned copy of the text. Nepali zero-width joiners (पुर्‍याउँछ) and mixed words like "DOIमा" are normal and not flagged |
 
 Phase 2 (planned) adds web-wide matching and a shared database of past theses for institutions.
 
@@ -38,6 +39,8 @@ Phase 2 (planned) adds web-wide matching and a shared database of past theses fo
 | 4 | Citation-style help (APA and styles used by Nepali universities) | 📋 planned |
 | 5 | Guidance on disclosing AI use | ✅ web |
 | 6 | Nepali-language interface | ✅ web |
+| 7 | **Text-integrity check:** hidden characters, look-alike letters, hidden Word text | ✅ web |
+| 8 | Installable app (works offline) and FAQ, in Nepali and English | ✅ web |
 
 See [docs/PLAN.md](docs/PLAN.md).
 
@@ -75,6 +78,9 @@ Add your draft and the sources you used (paste text, or open a **.docx**, **.pdf
 - Text **in quotation marks** is counted separately: quoting with a citation is fine.
 - The **reference list** at the end ("References", "Bibliography", "सन्दर्भ सामग्री", "सन्दर्भ सूची") is skipped.
 - **Nepali:** vowel-length spelling changes (सूचना/सुचना, दीर्घ/दिर्घ), chandrabindu/anusvara, zero-width characters and Devanagari digits don't hide a copy. Text typed in **Preeti/Kantipur** fonts is detected, with a prompt to convert it to Unicode first.
+
+## Install it
+Shroot is an installable web app. On Android (Chrome): ⋮ menu → **Install app** / **Add to Home screen**. On iPhone (Safari): **Share → Add to Home Screen**. After the first visit it opens without internet; only reference lookups need a connection.
 
 ## How is this different from Turnitin?
 | | Turnitin | Shroot |
