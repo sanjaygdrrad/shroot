@@ -220,3 +220,14 @@ h3.bad-h { color:var(--bad); } h3.warn-h { color:var(--warn); }
   a { color:inherit; text-decoration:none; }
   * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 }
+
+/* ---------- integrity ---------- */
+.integ { border-left:5px solid var(--warn); background:var(--warn-bg); border-radius:0 10px 10px 0; padding:10px 14px; margin:10px 0; }
+.integ.bad { border-left-color:var(--bad); background:var(--bad-bg); }
+.integ-t { margin:0; font-weight:700; color:var(--ink); }
+.integ-h { margin:4px 0 0; font-size:.93rem; }
+.mono { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.88rem; overflow-wrap:anywhere; }
+.props { border-collapse:collapse; font-size:.93rem; margin-top:4px; }
+.props th { text-align:left; font-weight:600; color:var(--muted); padding:3px 16px 3px 0; vertical-align:top; }
+.props td { padding:3px 0; color:var(--ink); overflow-wrap:anywhere; }
+#integ-cleaned { margin-top:8px; }

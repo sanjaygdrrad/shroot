@@ -201,7 +201,8 @@
     warn.hidden = false; warn.classList.remove('bad'); warn.textContent = t('reading_file');
     try {
       let text;
-      if (name.endsWith('.docx')) text = await readDocx(await f.arrayBuffer());
+      let buf = null;
+      if (name.endsWith('.docx')) { buf = await f.arrayBuffer(); text = await readDocx(buf); }
       else if (name.endsWith('.pdf')) text = await readPdf(await f.arrayBuffer());
       else if (/\.(txt|md|text)$/.test(name) || f.type.startsWith('text/')) text = await f.text();
       else { warn.classList.add('bad'); warn.textContent = t('file_unsupported'); return false; }
@@ -210,7 +211,7 @@
       if (name.endsWith('.pdf')) warn.textContent = t('pdf_note'); else warn.hidden = true;
       const nameBox = textarea.closest('.source') && $('.src-name', textarea.closest('.source'));
       if (nameBox && !nameBox.value) nameBox.value = f.name.replace(/\.[^.]+$/, '');
-      return true;
+      return buf || true;                       // a Word file's bytes, for the integrity check
     } catch (e) {
       console.error(e); warn.classList.add('bad'); warn.textContent = t('file_failed');
       return false;
@@ -320,8 +321,11 @@
 
   // ---------- ★ · Whole paper ----------
   const paperText = $('#paper-text'), paperWarn = $('#paper-warn'), fileLabel = $('#paper-file-name');
+  let paperDocx = null;
   async function openPaper(f) {
-    if (await readFileInto(f, paperText, paperWarn)) {
+    const got = await readFileInto(f, paperText, paperWarn);
+    if (got) {
+      paperDocx = got instanceof ArrayBuffer ? new Uint8Array(got) : null;
       fileLabel.hidden = false; fileLabel.textContent = '✓ ' + f.name;
       $('#paper-out').hidden = true;
     }
@@ -333,12 +337,12 @@
   ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('over')));
   drop.addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openPaper(f); });
-  paperText.addEventListener('input', () => { if (!paperText.value) fileLabel.hidden = true; });
+  paperText.addEventListener('input', (e) => { if (e.isTrusted) { paperDocx = null; fileLabel.hidden = true; } });
   $('#paper-add-source').addEventListener('click', () => {
     const el = addSource('', '', $('#paper-sources'), $('#paper-add-source')); if (el) $('.src-name', el).focus();
   });
   $('#paper-example').addEventListener('click', () => {
-    paperText.value = EX[lang].paper; fileLabel.hidden = true; paperWarn.hidden = true;
+    paperText.value = EX[lang].paper; fileLabel.hidden = true; paperWarn.hidden = true; paperDocx = null;
     paperText.closest('details').open = true; paperText.focus();
   });
 
@@ -384,7 +388,7 @@
       steps(STEPS, 3); await nextFrame();
       const extra = $$('.source', $('#paper-sources')).map((el, i) => ({ name: $('.src-name', el).value.trim() || t('source_n', { n: i + 1 }), text: $('.src-text', el).value }))
         .filter((s) => s.text.trim());
-      const rep = call('paper_report', { text, dois, searches, works, extra_sources: extra, lang });
+      const rep = call('paper_report', { text, dois, searches, works, extra_sources: extra, lang, docx: paperDocx });
       steps(STEPS, 4);
       renderReport(rep, fileLabel.hidden ? '' : fileLabel.textContent.replace('✓ ', ''));
     } catch (err) {
@@ -409,10 +413,12 @@
       '<button type="button" class="chip print" id="rep-print">🖨 ' + esc(t('rep_print')) + '</button></div>';
 
     html += '<div class="summary">' +
-      card(sim.percent >= 15 ? 'bad' : sim.percent > 0 ? 'warn' : 'ok', pct(sim.percent), t('card_sim'), t(sources.length === 1 ? 'card_sim_sub1' : 'card_sim_sub', { n: num(sources.length) })) +
+      (sources.length ? card(sim.percent >= 15 ? 'bad' : sim.percent > 0 ? 'warn' : 'ok', pct(sim.percent), t('card_sim'), t(sources.length === 1 ? 'card_sim_sub1' : 'card_sim_sub', { n: num(sources.length) }))
+                      : card('', '–', t('card_sim'), t('card_sim_none'))) +
       (r.has_reference_list ? card(problems ? 'bad' : 'ok', num(problems), t('card_refs'), t('card_refs_sub', { n: num(refs.results.length) })) : '') +
       (r.has_reference_list ? card(citeIssues ? 'warn' : 'ok', num(citeIssues), t('card_cites'), t('card_cites_sub', { n: num(c.citations) })) : '') +
       card(r.quotation_share > 25 ? 'warn' : 'ok', pct(r.quotation_share), t('card_quotes'), t('card_quotes_sub')) +
+      card(r.integrity.warnings ? 'bad' : 'ok', num(r.integrity.warnings), t('card_integ'), t('card_integ_sub')) +
       '</div>';
     if (!r.has_reference_list) html += '<p class="warn bad">' + esc(t('no_ref_list')) + '</p>';
 
@@ -437,14 +443,71 @@
       if (c.citations && !c.missing.length && !c.year_mismatch.length && !c.uncited.length) ch = '<div class="verdict ok"><strong>✓ ' + esc(t('cites_ok')) + '</strong></div>' + ch;
       html += '<section class="rep-sec"><h2>' + esc(t('sec_cites')) + '</h2>' + ch + '</section>';
     }
+    html += '<section class="rep-sec"><h2>' + esc(t('sec_integ')) + '</h2>' + integrityHTML(r.integrity, num) + '</section>';
     html += '<section class="rep-sec about"><h2>' + esc(t('sec_about')) + '</h2><p>' + esc(t('about_report')) + '</p><p class="note">https://sanjaygdrrad.github.io/shroot/</p></section>';
 
     out.hidden = false; out.innerHTML = html;
+    const copyBtn = $('#integ-copy', out);
+    if (copyBtn) copyBtn.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(r.integrity.cleaned); copyBtn.textContent = t('integ_copied'); }
+      catch (e) { const ta = $('#integ-cleaned', out); ta.hidden = false; ta.select(); }
+    });
     $('#rep-print').addEventListener('click', () => {
       $$('details.textview', out).forEach((d) => { d.open = true; });
       window.print();
     });
     out.focus({ preventScroll: true }); out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function showProp(k, v) {
+    if ((k === 'created' || k === 'modified') && !isNaN(Date.parse(v))) {
+      return new Date(v).toLocaleString(lang === 'ne' ? 'ne-NP-u-nu-deva' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+    }
+    return k === 'revision' || k === 'editing_minutes' ? digits(v) : v;
+  }
+  function integrityHTML(g, num) {
+    const tx = g.text, d = g.docx;
+    const item = (cls, title, help, extra) => '<div class="integ ' + cls + '"><p class="integ-t">' + esc(title) + '</p>' +
+      (help ? '<p class="integ-h">' + esc(help) + '</p>' : '') + (extra || '') + '</div>';
+    const ul = (xs) => '<ul class="cite-list">' + xs.map((x) => '<li>' + x + '</li>').join('') + '</ul>';
+    let h = '';
+    if (tx.invisible) {
+      h += item('bad', t('integ_invisible', { n: num(tx.invisible) }), t('integ_invisible_help'),
+        ul(tx.invisible_examples.map((x) => '<span class="mono">' + esc(x) + '</span>')));
+    }
+    if (tx.mixed_words) {
+      h += item('bad', t('integ_mixed', { n: num(tx.mixed_words) }), t('integ_mixed_help'),
+        ul(tx.mixed_examples.map((m) => '<q>' + esc(m.word) + '</q>: ' + esc(t('integ_mixed_item', { letters: m.letters.join(' '), scripts: m.scripts.join(' + ') })))));
+    }
+    if (tx.odd_space_examples.length) {
+      h += item('warn', t('integ_spaces', { n: num(tx.odd_spaces) }), t('integ_spaces_help'),
+        ul(tx.odd_space_examples.map((x) => '<span class="mono">' + esc(x) + '</span>')));
+    }
+    if (g.cleaned) {
+      h += '<p><button type="button" class="chip" id="integ-copy">' + esc(t('integ_copy')) + '</button></p>' +
+        '<textarea id="integ-cleaned" rows="4" hidden readonly>' + esc(g.cleaned) + '</textarea>';
+    }
+    if (d) {
+      const kinds = [['white', 'integ_white'], ['tiny', 'integ_tiny'], ['hidden', 'integ_hidden']].filter(([k]) => d[k]);
+      if (kinds.length) {
+        h += item('bad', kinds.map(([k, key]) => t(key, { n: num(d[k]) })).join(' · '), t('integ_hidden_help'),
+          ul(kinds.flatMap(([k]) => d.examples[k].map((x) => '<q>' + esc(x) + '</q>'))));
+      }
+      if (d.comments || d.insertions || d.deletions) {
+        h += item('warn', t('integ_leftovers', { c: num(d.comments), i: num(d.insertions), d: num(d.deletions) }), t('integ_leftovers_help'));
+      }
+    }
+    if (!h) h = '<div class="verdict ok"><strong>✓ ' + esc(t('integ_ok')) + '</strong></div>';
+    if (d) {
+      const keys = ['author', 'last_modified_by', 'revision', 'editing_minutes', 'application', 'created', 'modified'];
+      const rows = keys.filter((k) => d.properties[k]).map((k) => '<tr><th scope="row">' + esc(t('prop_' + k)) + '</th><td>' + esc(showProp(k, d.properties[k])) + '</td></tr>').join('');
+      h += '<h3>' + esc(t('integ_props_h')) + '</h3>' +
+        (rows ? '<table class="props">' + rows + '</table><p class="note">' + esc(t('integ_props_help')) + '</p>' : '<p class="note">' + esc(t('integ_no_props')) + '</p>') +
+        (g.history.length ? '<p class="integ-h">ℹ️ ' + esc(t('integ_history')) + '</p>' : '');
+    } else {
+      h += '<p class="note">' + esc(t('integ_not_docx')) + '</p>';
+    }
+    return h;
   }
 
   // ---------- start ----------
