@@ -2,11 +2,11 @@
 window.SHROOT_STR = {
   en: {
     skip: 'Skip to the checker',
-    source_code: 'Open source ↗',
+    source_code: 'Open source', theme_dark: 'Dark mode', theme_light: 'Light mode',
     h1: 'Check your thesis before you submit it.',
     lede: "Free for every student in Nepal, from Bachelor's to PhD. Find invented or wrong references, and passages too close to your sources, so you can fix them in time.",
     mode_q: 'What language is your paper in?',
-    privacy: '🔒 Your writing stays on your device. Nothing is uploaded or stored. Only reference titles and DOIs are sent to Crossref and OpenAlex (free public databases) to look them up. If you turn on the open-source search, up to 8 short phrases from your paper are also sent to Wikipedia and OpenAlex.',
+    privacy: 'Your writing stays on your device. Nothing is uploaded or stored. Only reference titles and DOIs are sent to Crossref and OpenAlex (free public databases) to look them up. If you turn on the open-source search, up to 8 short phrases from your paper are also sent to Wikipedia and OpenAlex.',
     loading: 'Getting the checker ready… The first visit takes a moment.',
     load_failed: 'The checker could not load. Check your internet connection and reload the page.',
     tab_refs: 'References', tab_sim: 'Compare with my sources', tab_ai: 'Using AI honestly',
@@ -66,14 +66,15 @@ window.SHROOT_STR = {
       <h3>An example note you can adapt</h3>
       <blockquote>"I used ChatGPT (OpenAI, version used in March 2026) to check grammar and to suggest clearer wording in Chapters 1 and 2. All ideas, analysis and references are my own, and I checked every reference against its original source."</blockquote>`,
     scope: `
-      <div><h3>✅ It can</h3><ul>
+      <div><h3><span data-icon="circle-check" data-icon-class="ok"></span> It can</h3><ul>
         <li>Check that references exist and that each DOI belongs to the paper cited</li>
         <li>Find passages copied or lightly changed from the sources <em>you add</em></li>
         <li>Search Wikipedia (English and Nepali) and open research for passages you didn't cite</li>
+        <li>Point out APA 7 style mistakes in the reference list and citations</li>
         <li>Read Nepali properly: Devanagari, Bikram Sambat years, spelling variants</li>
         <li>Work for free, without an account, on a phone or a computer</li>
       </ul></div>
-      <div><h3>⚠️ It can't</h3><ul>
+      <div><h3><span data-icon="triangle-alert" data-icon-class="warn"></span> It can't</h3><ul>
         <li>Search every web page, journal and past thesis, the way Turnitin's private database does</li>
         <li>Tell you whether text was written by AI (no tool can, reliably)</li>
         <li>Replace your university's official check or your supervisor's judgement</li>
@@ -104,11 +105,11 @@ window.SHROOT_STR = {
     cites_numbered: 'Your paper uses numbered citations ([1], [2]…).',
     cites_none: 'No in-text citations were found. Shroot reads APA/Harvard style, e.g. (Sharma, 2021) or Sharma (2021), and numbered style, e.g. [1].',
     about_report: 'Made on your device by Shroot, a free and open-source self-check. It helps you find and fix problems before you submit. It is not an official plagiarism decision.',
-    sec_integ: '4 · Text integrity',
+    sec_integ: '5 · Text integrity',
     integ_ok: 'No hidden characters, look-alike letters or hidden text found.',
     integ_invisible: 'Invisible characters in the text: {n}',
     integ_invisible_help: 'Tools that "humanize" or disguise text often plant these, and plagiarism checkers flag them. Copy the cleaned text below back into your file.',
-    integ_copy: 'Copy cleaned text', integ_copied: 'Copied ✓',
+    integ_copy: 'Copy cleaned text', integ_copied: 'Copied',
     integ_mixed: 'Words that mix letters from different alphabets: {n}',
     integ_mixed_help: 'A letter that looks Latin but is Cyrillic or Greek (for example "а" instead of "a") hides a word from checkers. Retype these words, or use the cleaned text below.',
     integ_mixed_item: 'contains {letters} ({scripts})',
@@ -171,17 +172,30 @@ window.SHROOT_STR = {
     kind_wikipedia: 'Wikipedia', kind_open: 'not cited', not_searched: 'not searched',
     not_reached: 'could not be searched (no connection)', no_probes: 'nothing to search: every sentence is cited or quoted',
     sim_scope_open: 'Wikipedia and OpenAlex were also searched with {p} phrases from your paper: {w} Wikipedia articles and {o} research abstracts were compared. Matches with these count only when 8 words or longer.',
+    m_style: 'APA 7 style suggestions', sec_style: '4 · APA 7 style',
+    style_ok: 'No APA 7 style problems found in the reference list or the in-text citations.',
+    style_note: 'These are style suggestions based on APA 7th edition. If your department uses another style, follow its guide.',
+    style_ref_order: 'Reference list not in alphabetical order', fix_ref_order: "Sort the list by the first author's surname (Nepali entries in Nepali alphabetical order).",
+    style_ref_and: 'References use "and" between authors', fix_ref_and: 'In the reference list, use "&" before the last author: Sharma, R., & Gurung, P. (2021).',
+    style_ref_doi_format: 'DOIs not written as links', fix_ref_doi_format: 'Write every DOI as a link: https://doi.org/10.xxxx/…',
+    style_ref_retrieved: '"Retrieved from" before a web address', fix_ref_retrieved: 'APA 7 drops "Retrieved from": end the reference with the URL. Keep it only with a retrieval date, for pages that change.',
+    style_ref_duplicate: 'The same work is listed twice', fix_ref_duplicate: 'Keep one entry and delete the copy.',
+    style_ref_same_author_year: 'Two works with the same author and year', fix_ref_same_author_year: 'Add letters to tell them apart, in the list and in the text: (2021a), (2021b).',
+    style_cite_comma: 'Missing comma between author and year', fix_cite_comma: 'Put a comma before the year: (Sharma, 2021).',
+    style_cite_and_paren: '"and" inside parentheses', fix_cite_and_paren: 'Use "&" inside parentheses: (Sharma & Gurung, 2021).',
+    style_cite_amp_narrative: '"&" in running text', fix_cite_amp_narrative: 'Use "and" in a sentence: Sharma and Gurung (2021).',
+    style_cite_etal: 'All authors named for a work with three or more', fix_cite_etal: 'From the first citation, use the first author and "et al.": (Thapa et al., 2019).',
     scope_h: "What Shroot can and can't do",
     source_n: 'Source {n}',
   },
 
   ne: {
     skip: 'जाँचमा जानुहोस्',
-    source_code: 'खुला स्रोत ↗',
+    source_code: 'खुला स्रोत', theme_dark: 'डार्क मोड', theme_light: 'लाइट मोड',
     h1: 'पेश गर्नु अघि आफ्नो शोधपत्र आफैं जाँच्नुहोस्!',
     lede: 'स्नातकदेखि विद्यावारिधिसम्म, नेपालका सबै विद्यार्थीका लागि निःशुल्क! बनावटी वा गलत सन्दर्भ, र स्रोतसँग धेरै मिल्ने अंश समयमै पत्ता लगाएर सच्याउनुहोस्।',
     mode_q: 'तपाईंको लेख/पेपर कुन भाषामा छ?',
-    privacy: '🔒 तपाईंको लेख तपाईंकै उपकरणमा रहन्छ। केही पनि अपलोड वा सुरक्षित गरिँदैन। सन्दर्भ खोज्न केवल शीर्षक र DOI मात्र Crossref र OpenAlex (निःशुल्क सार्वजनिक डाटाबेस) मा पठाइन्छ। खुला स्रोत खोज रोज्नुभयो भने पेपरबाट बढीमा ८ वटा छोटा वाक्यांश पनि Wikipedia र OpenAlex मा पठाइन्छ।',
+    privacy: 'तपाईंको लेख तपाईंकै उपकरणमा रहन्छ। केही पनि अपलोड वा सुरक्षित गरिँदैन। सन्दर्भ खोज्न केवल शीर्षक र DOI मात्र Crossref र OpenAlex (निःशुल्क सार्वजनिक डाटाबेस) मा पठाइन्छ। खुला स्रोत खोज रोज्नुभयो भने पेपरबाट बढीमा ८ वटा छोटा वाक्यांश पनि Wikipedia र OpenAlex मा पठाइन्छ।',
     loading: 'जाँच तयार हुँदैछ… पहिलो पटक अलि समय लाग्छ।',
     load_failed: 'जाँच खुल्न सकेन। इन्टरनेट जडान जाँचेर पेज फेरि खोल्नुहोस्।',
     tab_refs: 'सन्दर्भ', tab_sim: 'मेरा स्रोतसँग तुलना', tab_ai: 'AI को इमानदार प्रयोग',
@@ -241,14 +255,15 @@ window.SHROOT_STR = {
       <h3>आफ्नो अनुसार मिलाउन सकिने उदाहरण टिप्पणी</h3>
       <blockquote>"अध्याय १ र २ को व्याकरण जाँच्न र वाक्य अझ स्पष्ट बनाउने सुझावका लागि मैले ChatGPT (OpenAI, चैत २०८२ मा प्रयोग गरिएको संस्करण) प्रयोग गरेको छु। सबै विचार, विश्लेषण र सन्दर्भ मेरा आफ्नै हुन्, र हरेक सन्दर्भलाई मूल स्रोतसँग मिलाएर जाँचेको छु।"</blockquote>`,
     scope: `
-      <div><h3>✅ यसले गर्न सक्ने कार्यहरु</h3><ul>
+      <div><h3><span data-icon="circle-check" data-icon-class="ok"></span> यसले गर्न सक्ने कार्यहरु</h3><ul>
         <li>सन्दर्भ साँचो हो कि होइन, र DOI उल्लेख गरिएकै लेखको हो कि होइन जाँच्न</li>
         <li><em>तपाईंले थपेका</em> स्रोतबाट सारिएका वा थोरै फेरिएका अंश भेट्टाउन</li>
         <li>उल्लेख नगरिएका अंश Wikipedia (अंग्रेजी र नेपाली) र खुला अनुसन्धानमा खोज्न</li>
+        <li>सन्दर्भ सूची र उद्धरणमा APA 7 शैलीका गल्ती देखाउन</li>
         <li>नेपाली राम्ररी पढ्न: देवनागरी, विक्रम संवत्, हिज्जेका फरक रूप</li>
         <li>खाता नखोली, मोबाइल वा कम्प्युटरमा, निःशुल्क चल्न</li>
       </ul></div>
-      <div><h3>⚠️ यसले गर्न नसक्ने कार्यहरु</h3><ul>
+      <div><h3><span data-icon="triangle-alert" data-icon-class="warn"></span> यसले गर्न नसक्ने कार्यहरु</h3><ul>
         <li>Turnitin को निजी डाटाबेसले जस्तै संसारभरका वेब पेज, जर्नल र पुराना शोधपत्र खोज्न</li>
         <li>लेख AI ले लेखेको हो कि होइन भन्ने निर्क्यौल गर्न (खासमा कुनै पनि उपकरणले यो जाँच्न भरपर्दो गरी सक्दै-सक्दैन)</li>
         <li>विश्वविद्यालयको आधिकारिक जाँच वा सुपरिवेक्षकको मूल्याङ्कनको ठाउँ ओगट्न</li>
@@ -279,11 +294,11 @@ window.SHROOT_STR = {
     cites_numbered: 'तपाईंको पेपरमा अंकित उद्धरण ([1], [2]…) प्रयोग भएको छ।',
     cites_none: 'पाठभित्र कुनै उद्धरण भेटिएन। स्रोतले APA/Harvard शैली, जस्तै (शर्मा, २०७८) वा शर्मा (२०७८), र अंकित शैली, जस्तै [1], पढ्छ।',
     about_report: 'निःशुल्क र खुला स्रोतको आत्म-जाँच उपकरण "स्रोत" ले तपाईंकै उपकरणमा तयार पारेको। यसले बुझाउनुअघि समस्या पत्ता लगाएर सच्याउन मद्दत गर्छ। यो चोरी (plagiarism) सम्बन्धी आधिकारिक निर्णय होइन।',
-    sec_integ: '४ · पाठको अखण्डता',
+    sec_integ: '५ · पाठको अखण्डता',
     integ_ok: 'लुकेका अक्षर, उस्तै देखिने अक्षर वा लुकेको पाठ भेटिएन।',
     integ_invisible: 'पाठमा {n} अदृश्य अक्षर भेटिए।',
     integ_invisible_help: 'पाठ "मानवीकरण" गर्ने वा लुकाउने उपकरणहरूले प्रायः यस्ता अक्षर राख्छन्, र चोरी जाँच्ने प्रणालीले तिनलाई समात्छ। तलको सफा पाठ कपी गरेर आफ्नो फाइलमा राख्नुहोस्।',
-    integ_copy: 'सफा पाठ कपी गर्नुहोस्', integ_copied: 'कपी भयो ✓',
+    integ_copy: 'सफा पाठ कपी गर्नुहोस्', integ_copied: 'कपी भयो',
     integ_mixed: '{n} शब्दमा फरक लिपिका अक्षर मिसिएका छन्।',
     integ_mixed_help: 'ल्याटिन जस्तै देखिने तर सिरिलिक वा ग्रिक अक्षर (जस्तै "a" को सट्टा "а") ले शब्दलाई जाँचबाट लुकाउँछ। यी शब्द फेरि टाइप गर्नुहोस्, वा तलको सफा पाठ प्रयोग गर्नुहोस्।',
     integ_mixed_item: '{letters} ({scripts}) समावेश',
@@ -346,6 +361,19 @@ window.SHROOT_STR = {
     kind_wikipedia: 'Wikipedia', kind_open: 'उल्लेख नगरिएको', not_searched: 'खोजिएन',
     not_reached: 'खोज्न सकिएन (जडान छैन)', no_probes: 'खोज्नुपर्ने वाक्य छैन: सबै वाक्य उद्धृत वा सन्दर्भसहित छन्',
     sim_scope_open: 'तपाईंको पेपरका {p} वाक्यांशले Wikipedia र OpenAlex मा पनि खोजियो: {w} Wikipedia लेख र {o} अनुसन्धान सारांशसँग तुलना गरियो। यिनीहरूसँग ८ वा बढी शब्द मिलेको अंश मात्र गनिन्छ।',
+    m_style: 'APA 7 शैलीका सुझाव', sec_style: '४ · APA 7 शैली',
+    style_ok: 'सन्दर्भ सूची र पाठभित्रका उद्धरणमा APA 7 शैलीको कुनै समस्या भेटिएन।',
+    style_note: 'यी APA 7 औं संस्करणमा आधारित शैलीका सुझाव हुन्। तपाईंको विभागले अर्को शैली प्रयोग गर्छ भने त्यसैको निर्देशिका पालना गर्नुहोस्।',
+    style_ref_order: 'सन्दर्भ सूची वर्णानुक्रममा छैन', fix_ref_order: 'सूचीलाई पहिलो लेखकको थरअनुसार मिलाउनुहोस् (नेपाली सन्दर्भलाई नेपाली वर्णमालाको क्रममा)।',
+    style_ref_and: 'सन्दर्भमा लेखकहरूबीच "and" प्रयोग भएको छ', fix_ref_and: 'अंग्रेजी सन्दर्भमा अन्तिम लेखकअघि "&" लेख्नुहोस्: Sharma, R., & Gurung, P. (2021).',
+    style_ref_doi_format: 'DOI लिंकको रूपमा लेखिएको छैन', fix_ref_doi_format: 'हरेक DOI लिंकको रूपमा लेख्नुहोस्: https://doi.org/10.xxxx/…',
+    style_ref_retrieved: 'वेब ठेगानाअघि "Retrieved from"', fix_ref_retrieved: 'APA 7 मा "Retrieved from" चाहिँदैन: सन्दर्भ URL मा टुङ्ग्याउनुहोस्। परिवर्तन भइरहने पेजमा मात्र हेरेको मितिसहित राख्नुहोस्।',
+    style_ref_duplicate: 'एउटै सन्दर्भ दुई पटक', fix_ref_duplicate: 'एउटा राखेर अर्को मेटाउनुहोस्।',
+    style_ref_same_author_year: 'एउटै लेखक र वर्षका दुई सन्दर्भ', fix_ref_same_author_year: 'छुट्याउन सूची र पाठ दुवैमा वर्षपछि a, b थप्नुहोस्: (2021a), (2021b)।',
+    style_cite_comma: 'लेखक र वर्षबीच अल्पविराम छैन', fix_cite_comma: 'वर्षअघि अल्पविराम राख्नुहोस्: (शर्मा, २०७८)।',
+    style_cite_and_paren: 'कोष्ठभित्र "and" प्रयोग', fix_cite_and_paren: 'अंग्रेजी उद्धरणको कोष्ठभित्र "&" लेख्नुहोस्: (Sharma & Gurung, 2021)।',
+    style_cite_amp_narrative: 'वाक्यभित्र "&" प्रयोग', fix_cite_amp_narrative: 'अंग्रेजी वाक्यभित्र "and" लेख्नुहोस्: Sharma and Gurung (2021)।',
+    style_cite_etal: 'तीन वा बढी लेखकको कृतिमा सबै लेखकको नाम', fix_cite_etal: 'पहिलो उद्धरणदेखि नै पहिलो लेखक र "et al." (नेपालीमा "र अन्य") लेख्नुहोस्: (Thapa et al., 2019)।',
     scope_h: 'स्रोतले के गर्न सक्छ, के सक्दैन',
     source_n: 'स्रोत {n}',
   },
