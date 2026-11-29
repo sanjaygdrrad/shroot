@@ -1,0 +1,6 @@
+# Send every request to index.php, and never serve hidden files.
+Options -Indexes
+RewriteEngine On
+RewriteRule (^|/)\. - [F]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [L]
