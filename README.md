@@ -8,7 +8,7 @@ Shroot helps students at Nepali universities (Bachelor's, Master's, MPhil and Ph
 
 Choose **नेपाली पेपर** or **English paper**. The whole interface, the messages and the text matching follow your choice. No account, no upload. It works on a phone.
 
-> **Status:** v0.5. **Whole-paper report** with a **one-page PDF summary**, **Wikipedia and open-research matching**, references, citations, quotations and **text integrity**. Installable on phones, works offline after the first visit.
+> **Status:** v0.7. **Whole-paper report** with a **one-page PDF summary**: references, citations, **APA 7 style suggestions**, similarity (cited works, your sources, **Wikipedia and open research**), quotations and **text integrity**. Installable on phones, works offline after the first visit. Plain white design with an optional dark mode.
 
 ## Whole-paper report (web app, ★ tab)
 Open your paper or paste it. Shroot finds the reference list itself and gives one printable report (save it as a PDF for your supervisor):
@@ -25,6 +25,8 @@ Open your paper or paste it. Shroot finds the reference list itself and gives on
 
 **Open sources (optional, on by default).** Shroot picks up to 8 distinctive phrases (8 words each) from sentences that are neither quoted nor cited, searches them on Wikipedia (exact phrase; Nepali Wikipedia for Devanagari) and OpenAlex, and compares the articles and abstracts it finds with the paper. Only those phrases are sent. Matches from these wider searches count only when 8 words or longer, and if a search fails the report says "could not be searched" instead of showing 0 %.
 
+**APA 7 style (report section 4).** Reference list: alphabetical order (Nepali entries in Nepali alphabetical order), "&" before the last author, DOIs written as https://doi.org/ links, no "Retrieved from", duplicates, and a/b letters for two works by the same authors in the same year. In the text: a comma before the year, "&" inside parentheses but "and" in a sentence, and "et al." for three or more authors. Rules about "&" and "and" apply to English names only, because Nepali writing uses "र". These are suggestions; other styles should follow their own guide.
+
 Phase 2 continues with accounts and payments (Mero Dream, eSewa/Khalti) on the project's own server, then web-wide search and institution features.
 
 ## Principles
@@ -40,7 +42,7 @@ Phase 2 continues with accounts and payments (Mero Dream, eSewa/Khalti) on the p
 | 1 | **Reference checker:** does every cited paper exist? Does the DOI belong to the paper cited? (Catches references invented by AI tools.) | ✅ web + command line |
 | 2 | **Similarity check against the student's own sources:** copied or lightly changed passages, side by side | ✅ web |
 | 3 | **Similarity check against open sources:** Wikipedia (English and Nepali) and research abstracts on OpenAlex, including works the paper does not cite | ✅ web |
-| 4 | Citation-style help (APA and styles used by Nepali universities) | 📋 planned |
+| 4 | **Citation-style help:** APA 7 suggestions for the reference list and in-text citations | ✅ web |
 | 5 | Guidance on disclosing AI use | ✅ web |
 | 6 | Nepali-language interface | ✅ web |
 | 7 | **Text-integrity check:** hidden characters, look-alike letters, hidden Word text | ✅ web |
@@ -103,6 +105,9 @@ python scripts/build_web.py
 python -m http.server -d _site 8000      # then open http://localhost:8000
 ```
 The page loads the Shroot Python package into the browser with [Pyodide](https://pyodide.org), so the web app and the tests run the same code. `.github/workflows/pages.yml` tests and publishes it to GitHub Pages on every push to `main`.
+
+## Credits
+Icons: [Lucide](https://lucide.dev) (lucide-static v1.57.0, ISC licence), copied into `web/icons.js` with their licence notice. Python in the browser: [Pyodide](https://pyodide.org). Reference data: [Crossref](https://www.crossref.org) and [OpenAlex](https://openalex.org). Open-source matching: [Wikipedia](https://www.wikipedia.org).
 
 ---
 Built by [Sanzay Bhandari](https://sanzay.com.np) · MIT licence
