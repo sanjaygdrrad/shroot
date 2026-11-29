@@ -2,7 +2,17 @@
 // JavaScript only draws the page, reads files and fetches reference records from Crossref and OpenAlex.
 (function () {
   'use strict';
-  const STR = window.SHROOT_STR, EX = window.SHROOT_EXAMPLES;
+  const STR = window.SHROOT_STR, EX = window.SHROOT_EXAMPLES, ICONS = window.SHROOT_ICONS || {};
+  // Lucide line icons (web/icons.js). Decorative: hidden from screen readers, text always says the same thing.
+  const icon = (name, cls) => '<svg class="ico' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (ICONS[name] || '') + '</svg>';
+  const hydrateIcons = (root) => (root || document).querySelectorAll('[data-icon]').forEach((el) => {
+    el.innerHTML = icon(el.dataset.icon, el.dataset.iconClass);
+  });
+  const STATUS_ICON = { verified: 'circle-check', check_details: 'triangle-alert', doi_mismatch: 'circle-x', doi_not_found: 'circle-x',
+    found_without_doi: 'lightbulb', not_found_online: 'info', could_not_read: 'info', unchecked: 'circle-pause' };
+  const statusIcon = (k) => icon(STATUS_ICON[k] || 'info', 'si-' + k);
+  const ext = () => icon('external-link', 'ext');
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -30,6 +40,8 @@
     $$('[data-tp]').forEach((el) => { el.placeholder = t(el.dataset.tp); });
     $('#ai-guide').innerHTML = t('ai_guide');
     $('#scope').innerHTML = t('scope');
+    hydrateIcons(document);
+    showTheme();
     $('#faq').innerHTML = STR[lang].faq.map(([q, ans]) => '<details><summary>' + esc(q) + '</summary><p>' + esc(ans) + '</p></details>').join('');
     $$('.sources-list').forEach((l) => $$('.source', l).forEach((x, i) => labelSource(x, i)));
     if (!py && !$('#loading').dataset.failed) $('#loading').textContent = t('loading');
@@ -146,13 +158,13 @@
   function refsHTML(r) {
     const order = ['doi_mismatch', 'doi_not_found', 'check_details', 'unchecked', 'found_without_doi', 'not_found_online', 'could_not_read', 'verified'];
     const chips = order.filter((s) => r.counts[s]).map((s) =>
-      '<span class="count s-' + s + '">' + r.icons[s] + ' ' + esc(r.labels[s]) + ': <b>' + digits(r.counts[s]) + '</b></span>').join('');
+      '<span class="count s-' + s + '">' + statusIcon(s) + ' ' + esc(r.labels[s]) + ': <b>' + digits(r.counts[s]) + '</b></span>').join('');
     const items = r.results.map((x, i) => {
       const links = x.links.length ? '<p class="links">' + esc(t('search_in')) + ' ' + x.links.map((l) =>
-        '<a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.name) + ' ↗</a>').join(' · ') + '</p>' : '';
+        '<a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.name) + ext() + '</a>').join(' · ') + '</p>' : '';
       const doi = x.status === 'found_without_doi' && x.found_doi
-        ? '<p class="links"><a href="https://doi.org/' + esc(x.found_doi) + '" target="_blank" rel="noopener">https://doi.org/' + esc(x.found_doi) + ' ↗</a></p>' : '';
-      return '<li class="ref s-' + x.status + '"><div class="ref-head"><span class="num">' + digits(i + 1) + '</span><span class="badge">' + x.icon + ' ' + esc(x.label) + '</span></div>' +
+        ? '<p class="links"><a href="https://doi.org/' + esc(x.found_doi) + '" target="_blank" rel="noopener">https://doi.org/' + esc(x.found_doi) + ext() + '</a></p>' : '';
+      return '<li class="ref s-' + x.status + '"><div class="ref-head"><span class="num">' + digits(i + 1) + '</span><span class="badge">' + statusIcon(x.status) + ' ' + esc(x.label) + '</span></div>' +
         '<p class="raw">' + esc(x.raw) + '</p><p class="msg">' + esc(x.message) + '</p>' + doi + links + '</li>';
     }).join('');
     return '<div class="counts">' + chips + '</div><ol class="refs">' + items + '</ol><p class="note">' + esc(t('refs_note')) + '</p>';
@@ -313,7 +325,7 @@
       '<p class="p-head"><b>' + esc(t('sim_matches', { source: sources[p.source].name })) + '</b> · ' + esc(t('sim_words', { n: digits(p.words) })) + '</p>' +
       '<div class="side"><div><span class="side-l">' + esc(t('sim_your')) + '</span><p>' + esc(p.draft_text) + '</p></div>' +
       '<div><span class="side-l">' + esc(t('sim_source')) + '</span><p>' + esc(p.source_text) + '</p></div></div>' +
-      '<p class="advice">' + (p.quoted ? '✓ ' + esc(t('sim_quoted_ok')) : '✎ ' + esc(t('sim_fix'))) + '</p></li>').join('');
+      '<p class="advice">' + (p.quoted ? icon('check') + ' ' + esc(t('sim_quoted_ok')) : icon('pencil-line') + ' ' + esc(t('sim_fix'))) + '</p></li>').join('');
     const textBlock = '<p class="legend">' + esc(t('sim_legend')) + '</p><div class="draft-view">' + text + '</div>';
     return warn + (inReport ? '' : head) +
       (r.passages.length ? '<h3>' + esc(t('sim_by_source')) + '</h3><ul class="bars">' + bars + '</ul>' : '') +
@@ -327,14 +339,15 @@
     const li = $(a.getAttribute('href'), a.closest('.out')); if (li) { li.scrollIntoView({ behavior: 'smooth', block: 'center' }); li.focus({ preventScroll: true }); }
   });
 
-  // ---------- ★ · Whole paper ----------
+  // ---------- Whole paper ----------
   const paperText = $('#paper-text'), paperWarn = $('#paper-warn'), fileLabel = $('#paper-file-name');
-  let paperDocx = null;
+  let paperDocx = null, paperFileName = '';
   async function openPaper(f) {
     const got = await readFileInto(f, paperText, paperWarn);
     if (got) {
       paperDocx = got instanceof ArrayBuffer ? new Uint8Array(got) : null;
-      fileLabel.hidden = false; fileLabel.textContent = '✓ ' + f.name;
+      paperFileName = f.name;
+      fileLabel.hidden = false; fileLabel.innerHTML = icon('circle-check') + ' ' + esc(f.name);
       $('#paper-out').hidden = true;
     }
   }
@@ -360,7 +373,7 @@
     if (current === 0) stepProgress = {};
     if (progress) stepProgress[current] = { done: digits(progress.done), total: digits(progress.total) };
     el.innerHTML = list.map((k, i) => '<li class="' + (i < current ? 'done' : i === current ? 'now' : '') + '">' +
-      (i < current ? '✓ ' : i === current ? '◌ ' : '') + esc(t(k, stepProgress[i] || {})) + '</li>').join('');
+      (i < current ? icon('check') : i === current ? icon('loader-circle', 'spin') : icon('circle-pause', 'wait')) + ' ' + esc(t(k, stepProgress[i] || {})) + '</li>').join('');
   }
   const STEPS_ALL = ['step_read', 'step_refs', 'step_abs', 'step_open', 'step_cmp'];
 
@@ -445,7 +458,7 @@
       const rep = call('paper_report', { text, dois, searches, works, extra_sources: extra, lang, docx: paperDocx, wiki_pages: open.wiki_pages, open_works: open.open_works });
       rep.open_search = { on: openSearch, probes: plan.probes.length, wiki: open.wiki_pages.length, works: open.open_works.length, wikiOk: open.wikiOk, oaOk: open.oaOk };
       steps(STEPS, STEPS.length);
-      renderReport(rep, fileLabel.hidden ? '' : fileLabel.textContent.replace('✓ ', ''), await sha256(text));
+      renderReport(rep, fileLabel.hidden ? '' : paperFileName, await sha256(text));
     } catch (err) {
       console.error(err); paperWarn.hidden = false; paperWarn.classList.add('bad'); paperWarn.textContent = t('load_failed');
     } finally { btn.disabled = false; }
@@ -465,11 +478,13 @@
     const sumBy = (kind, quoted) => sources.filter((x) => x.kind === kind).reduce((n, x) => n + (quoted ? x.matched_words_quoted : x.matched_words), 0);
     const share = (w) => (r.words ? pct(100 * w / r.words) : pct(0));
     const st = (k) => '<span class="st st-' + k + '">' + esc(t('st_' + k)) + '</span>';
-    const row = (label, result, status) => '<tr><th scope="row">' + esc(label) + '</th><td>' + result + '</td><td>' + st(status) + '</td></tr>';
+    const rowHtml = (labelHtml, result, status) => '<tr><th scope="row">' + labelHtml + '</th><td>' + result + '</td><td>' + st(status) + '</td></tr>';
+    const row = (label, result, status) => rowHtml(esc(label), result, status);
     const group = (label) => '<tr class="grp"><th colspan="3" scope="colgroup">' + esc(label) + '</th></tr>';
     const n = (x) => esc(num(x));
     const date = fmtDate(new Date());
     const unquotedPassages = sim.passages.filter((p) => !p.quoted).length;
+    const styleCount = (r.style || []).reduce((k, f) => k + f.count, 0);
     // Open-source rows say what really happened: searched, not searched, nothing to search, or the search failed.
     const os = r.open_search || { on: false };
     const openRow = (label, kind, okKey) => {
@@ -496,14 +511,15 @@
       rows += row(t('m_refs_total'), n(refs.results.length), 'info');
       order.forEach(([k, bad]) => {
         const v = refs.counts[k] || 0;
-        if (v || ['verified', 'doi_mismatch', 'doi_not_found', 'check_details'].includes(k)) rows += row(refs.icons[k] + ' ' + refs.labels[k], n(v), v ? bad : 'ok');
+        if (v || ['verified', 'doi_mismatch', 'doi_not_found', 'check_details'].includes(k)) rows += rowHtml(statusIcon(k) + ' ' + esc(refs.labels[k]), n(v), v ? bad : 'ok');
       });
       rows += group(t('g_cites')) +
         row(t('m_cites_found'), n(c.citations), c.citations ? 'info' : 'review') +
         row(t('m_cites_style'), esc(t(c.style === 'numbered' ? 'style_numbered' : 'style_author')), 'info') +
         row(t('m_cites_missing'), n(c.missing.length), c.missing.length ? 'fix' : 'ok') +
         row(t('m_cites_uncited'), n(c.uncited.length), c.uncited.length ? 'review' : 'ok') +
-        (c.style === 'numbered' ? '' : row(t('m_cites_year'), n(c.year_mismatch.length), c.year_mismatch.length ? 'fix' : 'ok'));
+        (c.style === 'numbered' ? '' : row(t('m_cites_year'), n(c.year_mismatch.length), c.year_mismatch.length ? 'fix' : 'ok')) +
+        row(t('m_style'), n(styleCount), styleCount ? 'review' : 'ok');
     } else {
       rows += row(t('m_refs_total'), esc(t('no_list')), 'review');
     }
@@ -549,8 +565,8 @@
     const num = (n) => digits(Number(n).toLocaleString('en'));
     const nAbs = r.abstracts_compared, nYours = sources.filter((x) => x.kind === 'yours').length;
 
-    let html = '<div class="rep-actions"><button type="button" class="chip print" id="rep-print-1">🖨 ' + esc(t('pdf_summary')) + '</button>' +
-      '<button type="button" class="chip print" id="rep-print-all">🖨 ' + esc(t('pdf_full')) + '</button></div>';
+    let html = '<div class="rep-actions"><button type="button" class="chip print" id="rep-print-1">' + icon('printer') + ' ' + esc(t('pdf_summary')) + '</button>' +
+      '<button type="button" class="chip print" id="rep-print-all">' + icon('printer') + ' ' + esc(t('pdf_full')) + '</button></div>';
     html += sheetHTML(r, fileName, fp, num);
     html += '<div class="rep-details"><h2 class="details-h">' + esc(t('details_h')) + '</h2>';
     if (!r.has_reference_list) html += '<p class="warn bad">' + esc(t('no_ref_list')) + '</p>';
@@ -575,8 +591,11 @@
       if (c.year_mismatch.length) ch += '<h3 class="warn-h">' + esc(t('cites_year_h')) + '</h3>' + li(c.year_mismatch.map((m) => '<li><q>' + esc(m.text) + '</q>: ' + esc(t('cites_year_item', { years: m.ref_years.map(digits).join(', ') })) + '</li>'));
       if (c.uncited.length) ch += '<h3 class="warn-h">' + esc(t('cites_uncited_h')) + '</h3>' + li(c.uncited.map((u) => '<li>' + esc(u.raw) + '</li>'));
       if (c.maybe_missing && c.maybe_missing.length) ch += '<h3>' + esc(t('cites_maybe_h')) + '</h3>' + li(c.maybe_missing.map((m) => '<li><q>' + esc(m.text) + '</q></li>'));
-      if (c.citations && !c.missing.length && !c.year_mismatch.length && !c.uncited.length) ch = '<div class="verdict ok"><strong>✓ ' + esc(t('cites_ok')) + '</strong></div>' + ch;
+      if (c.citations && !c.missing.length && !c.year_mismatch.length && !c.uncited.length) ch = '<div class="verdict ok"><strong>' + icon('circle-check') + ' ' + esc(t('cites_ok')) + '</strong></div>' + ch;
       html += '<section class="rep-sec"><h2>' + esc(t('sec_cites')) + '</h2>' + ch + '</section>';
+    }
+    if (r.has_reference_list) {
+      html += '<section class="rep-sec"><h2>' + esc(t('sec_style')) + '</h2>' + styleHTML(r.style || [], num) + '</section>';
     }
     html += '<section class="rep-sec"><h2>' + esc(t('sec_integ')) + '</h2>' + integrityHTML(r.integrity, num) + '</section>';
     html += '<section class="rep-sec about"><h2>' + esc(t('sec_about')) + '</h2><p>' + esc(t('about_report')) + '</p><p class="note">https://sanjaygdrrad.github.io/shroot/</p></section>';
@@ -585,7 +604,7 @@
     out.hidden = false; out.innerHTML = html;
     const copyBtn = $('#integ-copy', out);
     if (copyBtn) copyBtn.addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(r.integrity.cleaned); copyBtn.textContent = t('integ_copied'); }
+      try { await navigator.clipboard.writeText(r.integrity.cleaned); copyBtn.innerHTML = icon('check') + ' ' + esc(t('integ_copied')); }
       catch (e) { const ta = $('#integ-cleaned', out); ta.hidden = false; ta.select(); }
     });
     $('#rep-print-1').addEventListener('click', () => {
@@ -598,6 +617,15 @@
       window.print();
     });
     out.focus({ preventScroll: true }); out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // APA 7 suggestions: what the rule is, how to fix it, and up to 5 examples from the paper.
+  function styleHTML(list, num) {
+    if (!list.length) return '<div class="verdict ok"><strong>' + icon('circle-check') + ' ' + esc(t('style_ok')) + '</strong></div><p class="note">' + esc(t('style_note')) + '</p>';
+    return list.map((f) => '<div class="integ warn"><p class="integ-t">' + esc(t('style_' + f.code)) + ' · ' + esc(num(f.count)) + '</p>' +
+      '<p class="integ-h">' + esc(t('fix_' + f.code)) + '</p><ul class="cite-list">' +
+      f.examples.map((x) => '<li><q>' + esc(x) + '</q></li>').join('') + '</ul></div>').join('') +
+      '<p class="note">' + esc(t('style_note')) + '</p>';
   }
 
   function showProp(k, v) {
@@ -638,13 +666,13 @@
         h += item('warn', t('integ_leftovers', { c: num(d.comments), i: num(d.insertions), d: num(d.deletions) }), t('integ_leftovers_help'));
       }
     }
-    if (!h) h = '<div class="verdict ok"><strong>✓ ' + esc(t('integ_ok')) + '</strong></div>';
+    if (!h) h = '<div class="verdict ok"><strong>' + icon('circle-check') + ' ' + esc(t('integ_ok')) + '</strong></div>';
     if (d) {
       const keys = ['author', 'last_modified_by', 'revision', 'editing_minutes', 'application', 'created', 'modified'];
       const rows = keys.filter((k) => d.properties[k]).map((k) => '<tr><th scope="row">' + esc(t('prop_' + k)) + '</th><td>' + esc(showProp(k, d.properties[k])) + '</td></tr>').join('');
       h += '<h3>' + esc(t('integ_props_h')) + '</h3>' +
         (rows ? '<table class="props">' + rows + '</table><p class="note">' + esc(t('integ_props_help')) + '</p>' : '<p class="note">' + esc(t('integ_no_props')) + '</p>') +
-        (g.history.length ? '<p class="integ-h">ℹ️ ' + esc(t('integ_history')) + '</p>' : '');
+        (g.history.length ? '<p class="integ-h">' + icon('info') + ' ' + esc(t('integ_history')) + '</p>' : '');
     } else {
       h += '<p class="note">' + esc(t('integ_not_docx')) + '</p>';
     }
@@ -652,6 +680,24 @@
   }
 
   window.addEventListener('afterprint', () => document.body.classList.remove('print-summary'));
+
+  // ---------- light / dark ----------
+  const themeBtn = $('#theme-toggle');
+  function showTheme() {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    themeBtn.setAttribute('aria-pressed', String(dark));
+    const label = t(dark ? 'theme_light' : 'theme_dark');
+    themeBtn.setAttribute('aria-label', label); themeBtn.title = label;
+    themeBtn.innerHTML = icon(dark ? 'sun' : 'moon');
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = dark ? '#1b1f23' : '#ffffff';
+  }
+  themeBtn.addEventListener('click', () => {
+    const dark = document.documentElement.dataset.theme !== 'dark';
+    if (dark) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
+    store.set('shroot-theme', dark ? 'dark' : 'light');
+    showTheme();
+  });
 
   // ---------- start ----------
   const fromHash = location.hash.replace('#', '');
