@@ -18,6 +18,7 @@ from .checker import ICON, TEXT, check_reference, search_query
 from .lookup import PrefetchedLookup, abstract_from_openalex, record_from_crossref, record_from_openalex
 from .integrity import check_text, clean_text, history_notes, inspect_docx
 from .opensources import probe_phrases
+from .style import check_style
 from .paper import cross_check, quotation_share, read_paper
 from .references import Reference, parse_references
 from .similarity import compare, segments
@@ -126,6 +127,7 @@ def paper_report(text: str, dois: dict | None = None, searches: dict | None = No
         "quotation_share": quotation_share(p.body),
         "integrity": integrity_report(text, docx, sim["words"]),
         "version": __version__,
+        "style": check_style(text) if p.has_reference_list else [],
     }
 
 

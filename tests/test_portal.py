@@ -175,3 +175,10 @@ def test_nepali_wikipedia_link():
     p = rep["similarity"]["per_source"][0]
     assert p["kind"] == "wikipedia" and p["url"] == "https://ne.wikipedia.org/wiki/%E0%A4%B2%E0%A4%BE%E0%A4%B2%E0%A5%80%E0%A4%97%E0%A5%81%E0%A4%B0%E0%A4%BE%E0%A4%81%E0%A4%B8"
     assert p["percent"] > 50
+
+
+def test_report_includes_apa_style_suggestions():
+    from shroot.portal import paper_report
+    rep = paper_report(PAPER.replace("(Khadka, 2020)", "(Khadka 2020)"))
+    assert {f["code"] for f in rep["style"]} >= {"cite_comma"}
+    assert paper_report("No reference list here (Sharma 2021).")["style"] == []
