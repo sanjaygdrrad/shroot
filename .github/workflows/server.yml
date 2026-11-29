@@ -1,0 +1,114 @@
+# Shroot API (server/): tests on every change, deploy to api.sanzay.com.np from main.
+#
+#   repo server/   →   ~/api.sanzay.com.np/        (web root: ~/api.sanzay.com.np/public)
+#
+# Never uploaded, changed or deleted on the server:
+#   config.php (database password, secret), storage/, public/.well-known/ (SSL renewals), public/cgi-bin/
+#
+# Required repository secret (GitHub → Settings → Secrets and variables → Actions):
+#   SSH_PRIVATE_KEY   private half of the "sanzay_deploy" key, authorised in cPanel → SSH Access
+
+name: Server
+
+on:
+  push:
+    paths: ["server/**", ".github/workflows/server.yml"]
+  pull_request:
+    paths: ["server/**", ".github/workflows/server.yml"]
+  workflow_dispatch: {}
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  SSH_HOST: server8.websnp.com
+  SSH_PORT: "5172"
+  SSH_USER: sanzaydot
+  # The server's ED25519 host-key fingerprint (same server as sanzay.com.np). Deploys stop on any other key.
+  HOST_FINGERPRINT: SHA256:Ie3p2hreRVMy48ROQ6fj08wMMEr5eZ1dl9WQ1I0bwQw
+  REMOTE_DIR: api.sanzay.com.np
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root-ci
+          MYSQL_DATABASE: shroot_test
+        ports: ["3306:3306"]
+        options: --health-cmd="mysqladmin ping -proot-ci" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v5
+      - name: PHP version and extensions
+        run: php -v && php -m | grep -E '^(pdo_mysql|sodium|openssl|mbstring)$'
+      - name: Syntax check
+        run: find server -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Test user with the same privileges as production (no DROP)
+        run: |
+          mysql -h127.0.0.1 -uroot -proot-ci -e "
+            CREATE USER 'shroot_test'@'%' IDENTIFIED BY 'test-ci';
+            GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES ON shroot_test.* TO 'shroot_test'@'%';"
+      - name: Tests
+        env:
+          SHROOT_TEST_DSN: mysql:host=127.0.0.1;dbname=shroot_test;charset=utf8mb4
+          SHROOT_TEST_USER: shroot_test
+          SHROOT_TEST_PASSWORD: test-ci
+          SHROOT_TEST_ADMIN_USER: root
+          SHROOT_TEST_ADMIN_PASSWORD: root-ci
+        run: php server/tests/run.php
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up SSH (key + verified host)
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$SSH_PRIVATE_KEY" ] || { echo "::error::Repository secret SSH_PRIVATE_KEY is missing"; exit 1; }
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/scanned 2>/dev/null
+          got=$(ssh-keygen -lf ~/.ssh/scanned | awk '{print $2}')
+          if [ "$got" != "$HOST_FINGERPRINT" ]; then
+            echo "::error::Server host key mismatch (got '$got', expected '$HOST_FINGERPRINT'). Deploy stopped."
+            exit 1
+          fi
+          cat ~/.ssh/scanned >> ~/.ssh/known_hosts
+          echo "RSH=ssh -i $HOME/.ssh/deploy_key -p $SSH_PORT -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" >> "$GITHUB_ENV"
+
+      - name: Server is ready (config.php exists)
+        run: |
+          $RSH "$SSH_USER@$SSH_HOST" "test -f '$REMOTE_DIR/config.php'" || {
+            echo "::error::~/$REMOTE_DIR/config.php is missing on the server. Create it from server/config.example.php first."
+            exit 1; }
+
+      - name: Upload the API
+        run: |
+          rsync -rltvz --delete --chmod=D755,F644 -e "$RSH" \
+            --exclude='config.php' --exclude='storage/' --exclude='tests/' --exclude='.git*' \
+            --exclude='public/.well-known/' --exclude='public/cgi-bin/' \
+            server/ "$SSH_USER@$SSH_HOST:$REMOTE_DIR/"
+
+      - name: Apply database migrations
+        run: |
+          $RSH "$SSH_USER@$SSH_HOST" 'cd '"$REMOTE_DIR"' && PHP=$(command -v ea-php83 || command -v php) && "$PHP" -v | head -1 && "$PHP" bin/migrate.php'
+
+      - name: Smoke test
+        run: |
+          code=$(curl -s -o /tmp/health.json -w '%{http_code}' "https://$REMOTE_DIR/v1/health" || true)
+          echo "Health returned HTTP $code: $(cat /tmp/health.json 2>/dev/null)"
+          [ "$code" = "200" ] || echo "::warning::Health check did not return 200 (the host firewall may challenge GitHub's servers; check it in a browser)"
+
+      - name: Remove key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
