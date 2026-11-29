@@ -66,7 +66,7 @@ window.SHROOT_STR = {
       <h3>An example note you can adapt</h3>
       <blockquote>"I used ChatGPT (OpenAI, version used in March 2026) to check grammar and to suggest clearer wording in Chapters 1 and 2. All ideas, analysis and references are my own, and I checked every reference against its original source."</blockquote>`,
     scope: `
-      <div><h3><span data-icon="circle-check" data-icon-class="ok"></span> It can</h3><ul>
+      <div><h3><span data-icon="circle-check" data-icon-class="ico-ok"></span> It can</h3><ul>
         <li>Check that references exist and that each DOI belongs to the paper cited</li>
         <li>Find passages copied or lightly changed from the sources <em>you add</em></li>
         <li>Search Wikipedia (English and Nepali) and open research for passages you didn't cite</li>
@@ -74,7 +74,7 @@ window.SHROOT_STR = {
         <li>Read Nepali properly: Devanagari, Bikram Sambat years, spelling variants</li>
         <li>Work for free, without an account, on a phone or a computer</li>
       </ul></div>
-      <div><h3><span data-icon="triangle-alert" data-icon-class="warn"></span> It can't</h3><ul>
+      <div><h3><span data-icon="triangle-alert" data-icon-class="ico-warn"></span> It can't</h3><ul>
         <li>Search every web page, journal and past thesis, the way Turnitin's private database does</li>
         <li>Tell you whether text was written by AI (no tool can, reliably)</li>
         <li>Replace your university's official check or your supervisor's judgement</li>
@@ -255,7 +255,7 @@ window.SHROOT_STR = {
       <h3>आफ्नो अनुसार मिलाउन सकिने उदाहरण टिप्पणी</h3>
       <blockquote>"अध्याय १ र २ को व्याकरण जाँच्न र वाक्य अझ स्पष्ट बनाउने सुझावका लागि मैले ChatGPT (OpenAI, चैत २०८२ मा प्रयोग गरिएको संस्करण) प्रयोग गरेको छु। सबै विचार, विश्लेषण र सन्दर्भ मेरा आफ्नै हुन्, र हरेक सन्दर्भलाई मूल स्रोतसँग मिलाएर जाँचेको छु।"</blockquote>`,
     scope: `
-      <div><h3><span data-icon="circle-check" data-icon-class="ok"></span> यसले गर्न सक्ने कार्यहरु</h3><ul>
+      <div><h3><span data-icon="circle-check" data-icon-class="ico-ok"></span> यसले गर्न सक्ने कार्यहरु</h3><ul>
         <li>सन्दर्भ साँचो हो कि होइन, र DOI उल्लेख गरिएकै लेखको हो कि होइन जाँच्न</li>
         <li><em>तपाईंले थपेका</em> स्रोतबाट सारिएका वा थोरै फेरिएका अंश भेट्टाउन</li>
         <li>उल्लेख नगरिएका अंश Wikipedia (अंग्रेजी र नेपाली) र खुला अनुसन्धानमा खोज्न</li>
@@ -263,7 +263,7 @@ window.SHROOT_STR = {
         <li>नेपाली राम्ररी पढ्न: देवनागरी, विक्रम संवत्, हिज्जेका फरक रूप</li>
         <li>खाता नखोली, मोबाइल वा कम्प्युटरमा, निःशुल्क चल्न</li>
       </ul></div>
-      <div><h3><span data-icon="triangle-alert" data-icon-class="warn"></span> यसले गर्न नसक्ने कार्यहरु</h3><ul>
+      <div><h3><span data-icon="triangle-alert" data-icon-class="ico-warn"></span> यसले गर्न नसक्ने कार्यहरु</h3><ul>
         <li>Turnitin को निजी डाटाबेसले जस्तै संसारभरका वेब पेज, जर्नल र पुराना शोधपत्र खोज्न</li>
         <li>लेख AI ले लेखेको हो कि होइन भन्ने निर्क्यौल गर्न (खासमा कुनै पनि उपकरणले यो जाँच्न भरपर्दो गरी सक्दै-सक्दैन)</li>
         <li>विश्वविद्यालयको आधिकारिक जाँच वा सुपरिवेक्षकको मूल्याङ्कनको ठाउँ ओगट्न</li>

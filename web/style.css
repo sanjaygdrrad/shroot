@@ -298,13 +298,13 @@ h3.bad-h { color:var(--bad); } h3.warn-h { color:var(--warn); }
 
 /* ---------- icons (Lucide) ---------- */
 .ico { width:1.15em; height:1.15em; vertical-align:-0.2em; flex-shrink:0; }
-.ico.ext { width:.85em; height:.85em; margin-left:3px; vertical-align:-0.05em; opacity:.75; }
-.ico.spin { animation:spin 1.1s linear infinite; }
-.ico.wait { opacity:.35; }
+.ico-ext { width:.85em; height:.85em; margin-left:3px; vertical-align:-0.05em; opacity:.75; }
+.ico-spin { animation:spin 1.1s linear infinite; }
+.ico-wait { opacity:.35; }
 @keyframes spin { to { transform:rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .ico.spin { animation:none; } }
-.si-verified, .ico.ok { color:var(--ok); }
-.si-check_details, .si-found_without_doi, .si-could_not_read, .si-unchecked, .ico.warn { color:var(--warn); }
+@media (prefers-reduced-motion: reduce) { .ico-spin { animation:none; } }
+.si-verified, .ico-ok { color:var(--ok); }
+.si-check_details, .si-found_without_doi, .si-could_not_read, .si-unchecked, .ico-warn { color:var(--warn); }
 .si-doi_mismatch, .si-doi_not_found { color:var(--bad); }
 .si-not_found_online { color:var(--info); }
 .verdict.ok .ico, .passage.quoted .advice .ico, .steps li.done .ico { color:var(--ok); }

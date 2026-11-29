@@ -12,7 +12,7 @@
   const STATUS_ICON = { verified: 'circle-check', check_details: 'triangle-alert', doi_mismatch: 'circle-x', doi_not_found: 'circle-x',
     found_without_doi: 'lightbulb', not_found_online: 'info', could_not_read: 'info', unchecked: 'circle-pause' };
   const statusIcon = (k) => icon(STATUS_ICON[k] || 'info', 'si-' + k);
-  const ext = () => icon('external-link', 'ext');
+  const ext = () => icon('external-link', 'ico-ext');
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -373,7 +373,7 @@
     if (current === 0) stepProgress = {};
     if (progress) stepProgress[current] = { done: digits(progress.done), total: digits(progress.total) };
     el.innerHTML = list.map((k, i) => '<li class="' + (i < current ? 'done' : i === current ? 'now' : '') + '">' +
-      (i < current ? icon('check') : i === current ? icon('loader-circle', 'spin') : icon('circle-pause', 'wait')) + ' ' + esc(t(k, stepProgress[i] || {})) + '</li>').join('');
+      (i < current ? icon('check') : i === current ? icon('loader-circle', 'ico-spin') : icon('circle-pause', 'ico-wait')) + ' ' + esc(t(k, stepProgress[i] || {})) + '</li>').join('');
   }
   const STEPS_ALL = ['step_read', 'step_refs', 'step_abs', 'step_open', 'step_cmp'];
 
