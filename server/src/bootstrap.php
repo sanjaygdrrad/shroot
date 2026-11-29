@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Loads configuration and the small set of classes the API uses. No Composer, no framework:
 // everything runs on plain shared hosting with PHP 8.3.
 
-const SHROOT_API_VERSION = '0.1.0';
+const SHROOT_API_VERSION = '0.2.0';
 
 spl_autoload_register(static function (string $class): void {
     $prefix = 'Shroot\\';

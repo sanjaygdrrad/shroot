@@ -12,6 +12,7 @@ final class Http
         public readonly string $path,
         public readonly array $headers = [],
         public readonly string $body = '',
+        public readonly string $ip = '0.0.0.0',
     ) {
     }
 
@@ -26,9 +27,14 @@ final class Http
         if (isset($_SERVER['CONTENT_TYPE'])) {
             $headers['content-type'] = (string) $_SERVER['CONTENT_TYPE'];
         }
+        // Some Apache/PHP setups hide the Authorization header; .htaccess passes it on as REDIRECT_HTTP_AUTHORIZATION.
+        $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+        if ($auth !== '') {
+            $headers['authorization'] = (string) $auth;
+        }
         $path = parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/';
         return new self(strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')), rtrim($path, '/') ?: '/',
-            $headers, (string) file_get_contents('php://input'));
+            $headers, (string) file_get_contents('php://input'), (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'));
     }
 
     public function header(string $name): ?string

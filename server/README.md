@@ -15,16 +15,27 @@ server/
 ```
 
 ## Endpoints
+All POST bodies are JSON (`Content-Type: application/json`). Signed-in calls send `Authorization: Bearer <session>`.
+
 | Method | Path | |
 |---|---|---|
 | GET | `/v1/health` | `{"ok": true, "database": "ok", …}` when the API can reach its database |
+| POST | `/v1/auth/request` | `{email, lang}` → emails a one-time sign-in link (15 min). Same answer whether or not the account exists. Limits: 3 per email per hour, 10 per day, 20 per network per hour |
+| POST | `/v1/auth/verify` | `{token}` from the link → `{session, user}`; the session lasts 30 days |
+| POST | `/v1/auth/logout` | ends this session |
+| GET | `/v1/me` | the signed-in user's profile |
+| POST | `/v1/me` | update `name`, `university`, `level` (bachelor, master, mphil, phd, other), `lang` (en, ne) |
+
+The emailed link opens the Shroot page (`…/shroot/#signin=…`), which posts the token to `/v1/auth/verify`.
+Email scanners that open links to check them don't run the page's script, so they can't use the link up.
+Tokens and session keys are stored only as HMAC hashes keyed with the server secret.
 
 ## One-time server setup
 1. cPanel → Domains: `api.sanzay.com.np` with document root `api.sanzay.com.np/public`; AutoSSL for HTTPS.
 2. cPanel → MySQL Databases: database and user `sanzaydot_shroot` with only SELECT, INSERT, UPDATE, DELETE,
    CREATE, ALTER, INDEX, REFERENCES.
 3. Create `~/api.sanzay.com.np/config.php` from `config.example.php` (database password, a 64-hex-character
-   secret), permissions 0600. It sits above `public/`, so it can't be downloaded.
+   secret, the `mail` block with the no-reply mailbox), permissions 0600. It sits above `public/`, so it can't be downloaded.
 4. GitHub → Settings → Secrets → Actions: `SSH_PRIVATE_KEY` (the `sanzay_deploy` key).
 
 After that, every push to `main` that touches `server/` is tested and deployed by `.github/workflows/server.yml`.

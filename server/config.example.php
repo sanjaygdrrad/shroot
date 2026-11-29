@@ -24,6 +24,24 @@ return [
     // Where sign-in links send people back to.
     'app_url' => 'https://sanjaygdrrad.github.io/shroot/',
 
+    // Sign-in emails. Same mailbox as the CV emails on sanzay.com.np: copy the 'smtp' values from
+    // ~/sanzay_private/config.php on the server (cPanel → Email Accounts → Connect Devices shows them too).
+    'mail' => [
+        'from'      => 'no-reply@sanzay.com.np',
+        'from_name' => 'Shroot · स्रोत',
+        'reply_to'  => '',
+        'smtp' => [
+            'host'   => 'mail.sanzay.com.np',
+            'port'   => 465,
+            'secure' => 'ssl',            // 'ssl' for port 465, 'tls' for port 587
+            'user'   => 'no-reply@sanzay.com.np',
+            'pass'   => 'PUT-THE-MAILBOX-PASSWORD-HERE',
+        ],
+    ],
+
+    // Refuse email domains that can't receive mail (catches typos like gmial.com).
+    'check_mx' => true,
+
     // false on the live server: errors are logged, never shown.
     'debug' => false,
 ];

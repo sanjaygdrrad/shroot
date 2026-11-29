@@ -1,6 +1,9 @@
 # Send every request to index.php, and never serve hidden files.
 Options -Indexes
 RewriteEngine On
+# Pass the Authorization header to PHP (some shared hosts drop it otherwise).
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 RewriteRule (^|/)\. - [F]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^ index.php [L]

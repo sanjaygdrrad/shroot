@@ -10,8 +10,13 @@ use Throwable;
 final class App
 {
     /** @param array<string, mixed> $config */
-    public function __construct(private array $config, private ?PDO $pdo = null)
+    public function __construct(private array $config, private ?PDO $pdo = null, private ?Mailer $mailer = null)
     {
+    }
+
+    private function auth(Http $req): Auth
+    {
+        return new Auth($this->db(), $this->config, $this->mailer ??= new Mailer((array) ($this->config['mail'] ?? [])), $req->ip);
     }
 
     private function db(): PDO
@@ -27,15 +32,30 @@ final class App
             return (new Response(204, null))->withCors($origin, $allowed);
         }
         try {
-            $res = match ([$req->method, $req->path]) {
-                ['GET', '/v1/health'] => $this->health(),
-                default => Response::error('not_found', 404),
-            };
+            if ($req->method === 'POST' && !str_starts_with((string) $req->header('content-type'), 'application/json')) {
+                $res = Response::error('json_required', 415);       // also stops plain HTML-form posts from other sites
+            } else {
+                $res = match ([$req->method, $req->path]) {
+                    ['GET', '/v1/health'] => $this->health(),
+                    ['POST', '/v1/auth/request'] => $this->auth($req)->requestLink($req->json()),
+                    ['POST', '/v1/auth/verify'] => $this->auth($req)->verify($req->json(), $req->header('user-agent')),
+                    ['POST', '/v1/auth/logout'] => $this->auth($req)->logout($req->header('authorization')),
+                    ['GET', '/v1/me'] => $this->signedIn($req, static fn (array $u) => Response::json(['ok' => true, 'user' => Auth::profile($u)])),
+                    ['POST', '/v1/me'] => $this->signedIn($req, fn (array $u) => $this->auth($req)->updateProfile($u, $req->json())),
+                    default => Response::error('not_found', 404),
+                };
+            }
         } catch (Throwable $e) {
             error_log('[shroot] ' . $e::class . ': ' . $e->getMessage());
             $res = Response::error('server_error', 500, !empty($this->config['debug']) ? $e->getMessage() : '');
         }
         return $res->withCors($origin, $allowed);
+    }
+
+    private function signedIn(Http $req, callable $then): Response
+    {
+        $user = $this->auth($req)->user($req->header('authorization'));
+        return $user ? $then($user) : Response::error('not_signed_in', 401);
     }
 
     /** Is the API up, and can it reach its database? Says nothing else. */

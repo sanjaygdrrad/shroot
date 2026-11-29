@@ -7,7 +7,7 @@ declare(strict_types=1);
 // WARNING: drops every table in that database first. Never point it at the live database.
 require dirname(__DIR__) . '/src/bootstrap.php';
 
-use Shroot\{App, Db, Http, Migrator};
+use Shroot\{App, Db, Http, Mailer, Migrator};
 
 $db = ['dsn' => getenv('SHROOT_TEST_DSN') ?: 'mysql:host=127.0.0.1;dbname=shroot_test;charset=utf8mb4',
        'user' => getenv('SHROOT_TEST_USER') ?: 'shroot_test', 'password' => getenv('SHROOT_TEST_PASSWORD') ?: ''];
@@ -15,8 +15,10 @@ if (!str_contains($db['dsn'], 'test')) {
     fwrite(STDERR, "Refusing to run: the test database name must contain 'test'.\n");
     exit(2);
 }
+$outbox = sys_get_temp_dir() . '/shroot-test-outbox-' . getmypid();
 $config = ['db' => $db, 'secret' => str_repeat('ab', 32), 'allowed_origins' => ['https://sanjaygdrrad.github.io'],
-           'app_url' => 'https://sanjaygdrrad.github.io/shroot/', 'debug' => false];
+           'app_url' => 'https://sanjaygdrrad.github.io/shroot/', 'debug' => false, 'check_mx' => false,
+           'mail' => ['from' => 'no-reply@sanzay.com.np', 'from_name' => 'Shroot · स्रोत', 'outbox' => $outbox]];
 
 $failed = 0; $passed = 0;
 function check(string $name, bool $ok, string $detail = ''): void
@@ -39,11 +41,11 @@ $pdo = Db::connect($db);          // everything below runs with the restricted u
 
 echo "Migrations\n";
 $m = new Migrator($pdo, dirname(__DIR__) . '/migrations');
-check('first run applies 001_accounts.sql', $m->run() === ['001_accounts.sql']);
+check('first run applies all migrations', $m->run() === ['001_accounts.sql', '002_rate_limits.sql']);
 check('second run applies nothing', $m->run() === []);
 $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
 sort($tables);
-check('tables created', $tables === ['institutions', 'login_tokens', 'schema_migrations', 'sessions', 'users'], implode(',', $tables));
+check('tables created', $tables === ['institutions', 'login_tokens', 'rate_limits', 'schema_migrations', 'sessions', 'users'], implode(',', $tables));
 $pdo->exec("INSERT INTO users (email, created_at) VALUES ('a@example.org', UTC_TIMESTAMP())");
 $dup = false;
 try { $pdo->exec("INSERT INTO users (email, created_at) VALUES ('a@example.org', UTC_TIMESTAMP())"); } catch (PDOException) { $dup = true; }
@@ -65,6 +67,87 @@ $down = new App(['db' => ['dsn' => 'mysql:host=127.0.0.1;port=1;dbname=x', 'user
 $r = $down->handle(new Http('GET', '/v1/health'));
 check('health 503 when the database is down, without details', $r->status === 503 && $r->data['database'] === 'unavailable'
     && !str_contains(json_encode($r->data), 'SQLSTATE'));
+
+echo "Sign-in by email link\n";
+$app = new App($config, $pdo, new Mailer($config['mail']));
+$post = static fn (string $path, array $body, array $h = []) => $app->handle(new Http('POST', $path,
+    $h + ['content-type' => 'application/json', 'origin' => 'https://sanjaygdrrad.github.io'], json_encode($body), '203.0.113.7'));
+$get = static fn (string $path, array $h = []) => $app->handle(new Http('GET', $path, $h, '', '203.0.113.7'));
+$lastMail = static function () use ($outbox): string {
+    $files = glob($outbox . '/*.eml') ?: [];
+    sort($files);
+    return $files ? quoted_printable_decode((string) file_get_contents(end($files))) : '';   // as a mail app shows it
+};
+$rawMail = static function () use ($outbox): string {
+    $files = glob($outbox . '/*.eml') ?: [];
+    sort($files);
+    return $files ? (string) file_get_contents(end($files)) : '';
+};
+$tokenFrom = static fn (string $eml): string => preg_match('/#signin=([A-Za-z0-9_-]{43})/', $eml, $m) ? $m[1] : '';
+
+check('POST without JSON is refused', $app->handle(new Http('POST', '/v1/auth/request', ['content-type' => 'application/x-www-form-urlencoded'], 'email=a@b.org'))->status === 415);
+check('invalid email is refused', $post('/v1/auth/request', ['email' => 'not-an-email'])->status === 422);
+$r = $post('/v1/auth/request', ['email' => '  Student@Example.ORG ']);
+check('link requested', $r->status === 200 && $r->data === ['ok' => true]);
+check('CORS header on POST', ($r->headers['Access-Control-Allow-Origin'] ?? '') === 'https://sanjaygdrrad.github.io');
+$eml = $lastMail();
+$token = $tokenFrom($eml);
+check('email sent to the lower-cased address with a page link', str_contains($eml, 'To: <student@example.org>')
+    && str_contains($eml, 'https://sanjaygdrrad.github.io/shroot/#signin=' . $token) && strlen($token) === 43);
+check('every line within the 998-character SMTP limit', max(array_map('strlen', explode("\r\n", $rawMail()))) <= 998);
+check('no raw token stored', (int) $pdo->query("SELECT COUNT(*) FROM login_tokens WHERE token_hash = " . $pdo->quote($token))->fetchColumn() === 0
+    && (int) $pdo->query('SELECT COUNT(*) FROM login_tokens')->fetchColumn() === 1);
+
+$r = $post('/v1/auth/verify', ['token' => $token, 'lang' => 'ne'], ['user-agent' => 'TestBrowser/1.0']);
+$session = (string) ($r->data['session'] ?? '');
+check('link signs in and returns a session', $r->status === 200 && strlen($session) === 43
+    && $r->data['user']['email'] === 'student@example.org' && $r->data['user']['role'] === 'student' && $r->data['user']['lang'] === 'ne');
+check('no internal ids exposed', !array_key_exists('id', $r->data['user']));
+check('no raw session key stored', (int) $pdo->query('SELECT COUNT(*) FROM sessions WHERE token_hash = ' . $pdo->quote($session))->fetchColumn() === 0);
+check('a link works only once', $post('/v1/auth/verify', ['token' => $token])->status === 400);
+check('made-up token refused', $post('/v1/auth/verify', ['token' => str_repeat('A', 43)])->status === 400);
+check('malformed token refused', $post('/v1/auth/verify', ['token' => "x' OR 1=1 --"])->status === 400);
+$expired = str_repeat('E', 43);
+$pdo->prepare('INSERT INTO login_tokens (email, token_hash, created_at, expires_at) VALUES (?, ?, UTC_TIMESTAMP() - INTERVAL 20 MINUTE, UTC_TIMESTAMP() - INTERVAL 5 MINUTE)')
+    ->execute(['late@example.org', hash_hmac('sha256', $expired, $config['secret'])]);
+check('expired link refused', $post('/v1/auth/verify', ['token' => $expired])->status === 400);
+
+$auth = ['authorization' => 'Bearer ' . $session];
+$r = $get('/v1/me', $auth);
+check('profile with session', $r->status === 200 && $r->data['user']['email'] === 'student@example.org');
+check('profile without session is 401', $get('/v1/me')->status === 401);
+check('profile with wrong session is 401', $get('/v1/me', ['authorization' => 'Bearer ' . str_repeat('Z', 43)])->status === 401);
+$r = $post('/v1/me', ['name' => "  Asha\u{0007} Gurung  ", 'university' => 'Pokhara University', 'level' => 'master', 'lang' => 'en'], $auth);
+check('profile updated and cleaned', $r->status === 200 && $r->data['user']['name'] === 'Asha  Gurung' && $r->data['user']['level'] === 'master'
+    && $r->data['user']['university'] === 'Pokhara University' && $r->data['user']['lang'] === 'en');
+check('invalid level refused', $post('/v1/me', ['level' => 'professor'], $auth)->status === 422);
+check('long names are shortened', mb_strlen((string) $post('/v1/me', ['name' => str_repeat('न', 300)], $auth)->data['user']['name']) === 120);
+
+$post('/v1/auth/request', ['email' => 'student@example.org']);
+$r = $post('/v1/auth/verify', ['token' => $tokenFrom($lastMail())]);
+check('signing in again keeps the same account', $r->status === 200 && $r->data['user']['level'] === 'master'
+    && (int) $pdo->query("SELECT COUNT(*) FROM users WHERE email = 'student@example.org'")->fetchColumn() === 1);
+check('sign out', $post('/v1/auth/logout', [], $auth)->status === 200);
+check('signed-out session no longer works', $get('/v1/me', $auth)->status === 401);
+check('the other session still works', $get('/v1/me', ['authorization' => 'Bearer ' . $r->data['session']])->status === 200);
+
+$a = $post('/v1/auth/request', ['email' => 'student@example.org']);
+$b = $post('/v1/auth/request', ['email' => 'brand-new@example.org']);
+check('same answer for existing and new emails', $a->status === $b->status && $a->data === $b->data);
+$post('/v1/auth/request', ['email' => 'limit@example.org', 'lang' => 'ne']);
+$ne = $lastMail();
+check('Nepali email', str_contains($ne, 'साइन इन') && str_contains($ne, '&lang=ne') && str_contains($ne, '=?UTF-8?'));
+$post('/v1/auth/request', ['email' => 'limit@example.org']);
+$post('/v1/auth/request', ['email' => 'limit@example.org']);
+check('4th link in an hour for one email is refused', $post('/v1/auth/request', ['email' => 'limit@example.org'])->status === 429);
+check('rate-limit table holds no emails', (int) $pdo->query("SELECT COUNT(*) FROM rate_limits WHERE bucket LIKE '%@%'")->fetchColumn() === 0);
+
+$broken = new App(['mail' => ['from' => 'no-reply@sanzay.com.np', 'smtp' => ['host' => '127.0.0.1', 'port' => 1, 'secure' => '', 'user' => 'x', 'pass' => 'x']]] + $config, $pdo);
+$r = $broken->handle(new Http('POST', '/v1/auth/request', ['content-type' => 'application/json'], json_encode(['email' => 'x@example.org']), '198.51.100.1'));
+check('mail failure is reported, without details', $r->status === 503 && $r->data['error'] === 'mail_failed' && $r->data['message'] === '');
+
+array_map('unlink', glob($outbox . '/*.eml') ?: []);
+@rmdir($outbox);
 
 echo PHP_EOL . "$passed passed, $failed failed" . PHP_EOL;
 exit($failed ? 1 : 0);
