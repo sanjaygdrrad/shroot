@@ -58,7 +58,7 @@
     $$('.sources-list').forEach((l) => $$('.source', l).forEach((x, i) => labelSource(x, i)));
     if (!py && !$('#loading').dataset.failed) $('#loading').textContent = t('loading');
     if ($('#loading').dataset.failed) $('#loading').textContent = t('load_failed');
-    if (push) { store.set('shroot-mode', lang); history.replaceState(null, '', '#' + lang); }
+    if (push) history.replaceState(null, '', '#' + lang);   // the address carries the choice: reload keeps it, a new visit starts in English
     $('#refs-out').hidden = true; $('#sim-out').hidden = true; $('#paper-out').hidden = true;   // results are in the old language
   }
   $$('input[name=mode]').forEach((r) => r.addEventListener('change', () => setMode(r.value, true)));
@@ -849,7 +849,8 @@
   const fromHash = location.hash.replace('#', '');
   addSource();
   addSource('', '', $('#paper-sources'), $('#paper-add-source'));
-  setMode(fromHash === 'ne' || fromHash === 'en' ? fromHash : (store.get('shroot-mode') || 'en'), false);
+  try { localStorage.removeItem('shroot-mode'); } catch (e) { /* older versions remembered the language; English is now the default */ }
+  setMode(fromHash === 'ne' ? 'ne' : 'en', false);
   if (!$$('input[name=mode]').some((r) => r.checked)) $$('input[name=mode]')[1].checked = true;
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Offline support unavailable:', e));
