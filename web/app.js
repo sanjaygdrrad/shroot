@@ -2,6 +2,16 @@
 // JavaScript only draws the page, reads files and fetches reference records from Crossref and OpenAlex.
 (function () {
   'use strict';
+  // A sign-in link opens …/shroot/#signin=CODE&lang=ne. Take the code out of the address bar before anything
+  // else runs, so it isn't left in history, bookmarks or screenshots. It is used once, below.
+  let pendingSignin = null;
+  function takeSigninCode() {
+    const m = location.hash.match(/^#signin=([A-Za-z0-9_-]{43})(?:&lang=(en|ne))?$/);
+    if (!m) return null;
+    history.replaceState(null, '', location.pathname + location.search + (m[2] ? '#' + m[2] : ''));
+    return { code: m[1], lang: m[2] || null };
+  }
+  { const got = takeSigninCode(); if (got) pendingSignin = got.code; }
   const STR = window.SHROOT_STR, EX = window.SHROOT_EXAMPLES, ICONS = window.SHROOT_ICONS || {};
   // Lucide line icons (web/icons.js). Decorative: hidden from screen readers, text always says the same thing.
   const icon = (name, cls) => '<svg class="ico' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
@@ -38,10 +48,12 @@
       if (/<[a-z]/.test(v)) el.innerHTML = v; else el.textContent = v;
     });
     $$('[data-tp]').forEach((el) => { el.placeholder = t(el.dataset.tp); });
+    $$('[data-ta]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.ta)); el.title = t(el.dataset.ta); });
     $('#ai-guide').innerHTML = t('ai_guide');
     $('#scope').innerHTML = t('scope');
     hydrateIcons(document);
     showTheme();
+    renderAccount();
     $('#faq').innerHTML = STR[lang].faq.map(([q, ans]) => '<details><summary>' + esc(q) + '</summary><p>' + esc(ans) + '</p></details>').join('');
     $$('.sources-list').forEach((l) => $$('.source', l).forEach((x, i) => labelSource(x, i)));
     if (!py && !$('#loading').dataset.failed) $('#loading').textContent = t('loading');
@@ -699,6 +711,140 @@
     showTheme();
   });
 
+  // ---------- account (optional) ----------
+  // Sign-in by email link against the Shroot API. Every check works without an account; the API never
+  // receives any of the writing. The session key is kept in this browser only.
+  const API = 'https://api.sanzay.com.np';
+  let me = null;
+  const session = {
+    get() { return store.get('shroot-session'); },
+    set(v) { store.set('shroot-session', v); },
+    clear() { try { localStorage.removeItem('shroot-session'); localStorage.removeItem('shroot-user'); } catch (e) { /* private mode */ } },
+  };
+  async function api(method, path, body) {
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 20000);
+    const headers = {}; const s = session.get();
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (s) headers.Authorization = 'Bearer ' + s;
+    try {
+      const r = await fetch(API + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl.signal });
+      const data = await r.json().catch(() => null);
+      if (!data) return { ok: false, status: r.status, error: 'blocked' };       // e.g. a firewall page instead of JSON
+      return { ...data, status: r.status };
+    } catch (e) {
+      return { ok: false, status: 0, error: 'network' };
+    } finally { clearTimeout(timer); }
+  }
+  const errText = (code) => t({ invalid_email: 'err_invalid_email', too_many_requests: 'err_too_many', mail_failed: 'err_mail',
+    invalid_link: 'err_link' }[code] || 'err_network');
+
+  const toastEl = $('#toast'); let toastTimer = null;
+  function toast(msg, bad) {
+    toastEl.textContent = msg; toastEl.classList.toggle('bad', !!bad); toastEl.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastEl.hidden = true; }, 6000);
+  }
+
+  const acctBtn = $('#acct-btn'), acctMenu = $('#acct-menu');
+  function renderAccount() {
+    if (!acctBtn) return;
+    if (me) {
+      const label = me.name || me.email.split('@')[0];
+      acctBtn.innerHTML = icon('circle-user-round') + ' <span class="acct-name">' + esc(label) + '</span>';
+      acctBtn.setAttribute('aria-label', t('account') + ': ' + me.email);
+      acctBtn.setAttribute('aria-haspopup', 'true');
+      $('#acct-who').textContent = me.email;
+    } else {
+      acctBtn.innerHTML = icon('log-in') + ' <span class="acct-name">' + esc(t('sign_in')) + '</span>';
+      acctBtn.setAttribute('aria-label', t('sign_in'));
+      acctBtn.removeAttribute('aria-haspopup');
+      closeMenu();
+    }
+  }
+  function closeMenu() { acctMenu.hidden = true; acctBtn.setAttribute('aria-expanded', 'false'); }
+  function setUser(u) {
+    me = u || null;
+    if (me) store.set('shroot-user', JSON.stringify(me));
+    renderAccount();
+  }
+
+  const signinDlg = $('#signin-dlg'), profileDlg = $('#profile-dlg');
+  $$('.dlg [data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+  function openSignin(message, bad) {
+    const msg = $('#signin-msg');
+    msg.hidden = !message; msg.textContent = message || ''; msg.classList.toggle('bad', !!bad);
+    $('#signin-send').disabled = false; $('#signin-send').textContent = t('send_link');
+    signinDlg.showModal(); $('#signin-email').focus();
+  }
+  acctBtn.addEventListener('click', () => {
+    if (!me) { openSignin(); return; }
+    const open = acctMenu.hidden;
+    acctMenu.hidden = !open; acctBtn.setAttribute('aria-expanded', String(open));
+    if (open) $('#acct-profile').focus();
+  });
+  document.addEventListener('click', (e) => { if (!acctMenu.hidden && !e.target.closest('.acct')) closeMenu(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !acctMenu.hidden) { closeMenu(); acctBtn.focus(); } });
+
+  $('#signin-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = $('#signin-email').value.trim(), msg = $('#signin-msg'), btn = $('#signin-send');
+    if (!email || !$('#signin-email').checkValidity()) { msg.hidden = false; msg.classList.add('bad'); msg.textContent = t('err_invalid_email'); return; }
+    btn.disabled = true; btn.textContent = t('sending');
+    const r = await api('POST', '/v1/auth/request', { email, lang });
+    btn.disabled = false; btn.textContent = t('send_link');
+    msg.hidden = false; msg.classList.toggle('bad', !r.ok);
+    msg.textContent = r.ok ? t('link_sent', { email }) : errText(r.error);
+  });
+
+  $('#acct-profile').addEventListener('click', () => {
+    closeMenu();
+    $('#p-name').value = me.name || ''; $('#p-university').value = me.university || ''; $('#p-level').value = me.level || '';
+    $('#profile-msg').hidden = true; profileDlg.showModal(); $('#p-name').focus();
+  });
+  $('#profile-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('#profile-msg'), btn = $('#profile-save');
+    btn.disabled = true;
+    const r = await api('POST', '/v1/me', { name: $('#p-name').value, university: $('#p-university').value, level: $('#p-level').value || null, lang });
+    btn.disabled = false;
+    if (r.ok) { setUser(r.user); profileDlg.close(); toast(t('saved')); }
+    else if (r.status === 401) { session.clear(); setUser(null); profileDlg.close(); openSignin(); }
+    else { msg.hidden = false; msg.classList.add('bad'); msg.textContent = errText(r.error); }
+  });
+
+  $('#acct-signout').addEventListener('click', async () => {
+    closeMenu();
+    await api('POST', '/v1/auth/logout', {});        // best effort: the key is forgotten here either way
+    session.clear(); setUser(null); toast(t('signed_out')); acctBtn.focus();
+  });
+
+  async function useSigninCode(code) {
+    const r = await api('POST', '/v1/auth/verify', { token: code, lang });
+    if (r.ok && r.session) { session.set(r.session); setUser(r.user); toast(t('signed_in', { email: r.user.email })); }
+    else openSignin(errText(r.error), true);
+  }
+  // The link can also be opened in a tab where Shroot is already open: then only the #… part changes.
+  window.addEventListener('hashchange', () => {
+    const got = takeSigninCode();
+    if (!got) return;
+    if (got.lang && got.lang !== lang) setMode(got.lang, true);
+    useSigninCode(got.code);
+  });
+
+  async function initAccount() {
+    if (pendingSignin) {
+      const code = pendingSignin; pendingSignin = null;
+      await useSigninCode(code);
+      return;
+    }
+    if (!session.get()) { renderAccount(); return; }
+    try { me = JSON.parse(store.get('shroot-user') || 'null'); } catch (e) { me = null; }
+    renderAccount();                                   // show the cached account at once, then check it
+    const r = await api('GET', '/v1/me');
+    if (r.ok) setUser(r.user);
+    else if (r.status === 401) { session.clear(); setUser(null); }   // expired or signed out elsewhere
+    // network or firewall trouble: keep the cached account; checks don't need the server anyway
+  }
+
   // ---------- start ----------
   const fromHash = location.hash.replace('#', '');
   addSource();
@@ -708,6 +854,7 @@
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Offline support unavailable:', e));
   }
+  initAccount();
   if (typeof loadPyodide === 'function') boot();
   else { const l = $('#loading'); l.dataset.failed = '1'; l.textContent = t('load_failed'); l.classList.add('bad'); }
 })();

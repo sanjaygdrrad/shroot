@@ -25,6 +25,14 @@
     <p class="brand"><span class="mark" aria-hidden="true">स</span> Shroot <span class="ne" lang="ne">स्रोत</span></p>
     <div class="top-actions">
       <a class="gh" href="https://github.com/sanjaygdrrad/shroot" target="_blank" rel="noopener"><span data-t="source_code">Open source</span><span data-icon="external-link" data-icon-class="ico-ext"></span></a>
+      <div class="acct">
+        <button type="button" class="acct-btn" id="acct-btn" aria-haspopup="true" aria-expanded="false"></button>
+        <div class="acct-menu" id="acct-menu" hidden>
+          <p class="acct-who" id="acct-who"></p>
+          <button type="button" class="acct-item" id="acct-profile"><span data-icon="circle-user-round"></span> <span data-t="profile">Profile</span></button>
+          <button type="button" class="acct-item" id="acct-signout"><span data-icon="log-out"></span> <span data-t="sign_out">Sign out</span></button>
+        </div>
+      </div>
       <button type="button" class="theme-btn" id="theme-toggle" aria-pressed="false" aria-label="Dark mode" title="Dark mode"><span data-icon="moon"></span></button>
     </div>
   </div>
@@ -158,6 +166,45 @@
     <p data-t="foot">Shroot is free and open source (MIT). Made in Nepal by <a href="https://sanzay.com.np" target="_blank" rel="noopener">Sanzay Bhandari</a>. Found a mistake? <a href="https://github.com/sanjaygdrrad/shroot/issues" target="_blank" rel="noopener">Tell us on GitHub</a>.</p>
   </div>
 </footer>
+
+<!-- Sign in (optional) -->
+<dialog class="dlg" id="signin-dlg" aria-labelledby="signin-h">
+  <form id="signin-form" method="dialog" novalidate>
+    <button type="button" class="dlg-close" data-close data-ta="close"><span data-icon="x"></span></button>
+    <h2 id="signin-h" data-t="signin_h">Sign in to Shroot</h2>
+    <p class="help" data-t="signin_help">An account is optional: every check works without one.</p>
+    <label class="lbl" for="signin-email" data-t="email_lbl">Email address</label>
+    <input type="email" id="signin-email" autocomplete="email" required maxlength="254">
+    <p class="dlg-msg" id="signin-msg" role="status" hidden></p>
+    <button class="run" id="signin-send" data-t="send_link">Send sign-in link</button>
+    <p class="hint" data-t="acct_privacy">Your account stores only your email, name, university and level, never your writing.</p>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="profile-dlg" aria-labelledby="profile-h">
+  <form id="profile-form" method="dialog" novalidate>
+    <button type="button" class="dlg-close" data-close data-ta="close"><span data-icon="x"></span></button>
+    <h2 id="profile-h" data-t="profile_h">Your profile</h2>
+    <p class="help" data-t="profile_help">Optional.</p>
+    <label class="lbl" for="p-name" data-t="p_name">Full name</label>
+    <input type="text" id="p-name" autocomplete="name" maxlength="120">
+    <label class="lbl" for="p-university" data-t="p_university">University or college</label>
+    <input type="text" id="p-university" autocomplete="organization" maxlength="200">
+    <label class="lbl" for="p-level" data-t="p_level">Level</label>
+    <select id="p-level">
+      <option value="" data-t="lv_none">Choose…</option>
+      <option value="bachelor" data-t="lv_bachelor">Bachelor's</option>
+      <option value="master" data-t="lv_master">Master's</option>
+      <option value="mphil" data-t="lv_mphil">MPhil</option>
+      <option value="phd" data-t="lv_phd">PhD</option>
+      <option value="other" data-t="lv_other">Other</option>
+    </select>
+    <p class="dlg-msg" id="profile-msg" role="status" hidden></p>
+    <button class="run" id="profile-save" data-t="save">Save</button>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <template id="source-tpl">
   <div class="source">
