@@ -60,3 +60,33 @@ def test_names_across_scripts_with_c_and_ph():
     from shroot.normalize import same_name
     assert same_name("लेकुन", "LeCun") and same_name("फुयाल", "Fuyal")
     assert same_name("छेत्री", "Chhetri") and not same_name("लेकुन", "Hinton")
+
+
+def test_vancouver_references():
+    r = parse_reference("Yusuf S, Reddy S, Anand S. Global burden of cardiovascular diseases: part I. Circulation 2001 Nov;104(22):2746-2753.")
+    assert (r.first_author, r.year, r.title) == ("Yusuf", 2001, "Global burden of cardiovascular diseases: part I")
+    r = parse_reference("Roth GA, Johnson C, Abyu G, et al. Global burden of cardiovascular diseases for 10 causes, 1990 to 2015. J Am Coll Cardiol 2017 Jul;70(1):1-25.")
+    assert r.year == 2017 and r.first_author == "Roth"                      # the year of the journal, not one in the title
+    r = parse_reference("Abi Khalil C, Roussel R. Cause-specific mortality in diabetes. Eur J Prev Cardiol 2012 Jun;19(3):374-381.")
+    assert r.first_author == "Abi Khalil"
+    r = parse_reference("World Health Organization. Prevention of cardiovascular disease : guidelines for assessment; 2007.")
+    assert r.first_author == "World Health Organization" and r.year == 2007
+    r = parse_reference("Sharma R, Gurung P. Floods in the Tarai. Example J Nepal 2021;2:5-9. doi:10.5555/abc")
+    assert r.doi == "10.5555/abc" and r.title == "Floods in the Tarai"
+
+
+def test_pdf_font_artefacts_in_author_names_are_repaired():
+    assert parse_reference("y usuf S, Reddy S. Global burden. Circulation 2001;104:2746.").first_author == "Yusuf"
+    assert parse_reference("Al- l awati JA, Mabry R. Chronic diseases in Oman. Prev Chronic Dis 2008;5:A99.").first_author == "Al-Lawati"
+
+
+def test_harvard_without_brackets():
+    r = parse_reference("Sharma, R. 2021. Community radio and floods. Example Journal 3: 1-12.")
+    assert (r.first_author, r.year, r.title) == ("Sharma", 2021, "Community radio and floods")
+
+
+def test_apa_and_nepali_references_still_parse_as_before():
+    r = parse_reference("LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436–444.")
+    assert (r.first_author, r.year, r.title) == ("LeCun", 2015, "Deep learning")
+    r = parse_reference("अधिकारी, क. (२०७५). नेपालको विपद् व्यवस्थापन। काठमाडौं: उदाहरण प्रकाशन।")
+    assert (r.first_author, r.year_ad, r.title) == ("अधिकारी", 2018, "नेपालको विपद् व्यवस्थापन")

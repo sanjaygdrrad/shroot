@@ -21,6 +21,7 @@ PHRASE_WORDS = 8
 _SENTENCE_END = re.compile(r"(?<=[.!?।])\s+|\n+")
 _CITATION = re.compile(r"\([^()]*\b(?:1[89]\d\d|20\d\d|21\d\d|n\.\s?d\.)[a-z]?\b[^()]*\)|\[\d{1,3}(?:\s*[-–,]\s*\d{1,3})*\]")
 _DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+_LEADING_SUPERSCRIPT = re.compile(r"^\d{1,3}(?:\s?[,–-]\s?\d{1,3})*\s+(?=[A-Z])")
 
 
 def _is_devanagari(text: str) -> bool:
@@ -34,11 +35,20 @@ def probe_phrases(text: str, max_probes: int = MAX_PROBES, phrase_words: int = P
     body, _ = split_paper(text.replace("\r\n", "\n"))
     quoted = [(m.start(), m.end()) for m in _QUOTES.finditer(body)]
     candidates = []
+    last_order = -1
     pos = 0
     for part in _SENTENCE_END.split(body):
         start = body.find(part, pos)
         pos = start + len(part)
         sentence = part.strip()
+        # Vancouver superscripts land at the start of the next piece ("…mortality. 2,3 The number…"):
+        # the previous sentence was cited after all, and the number isn't part of this one.
+        lead = _LEADING_SUPERSCRIPT.match(sentence)
+        if lead:
+            if candidates and candidates[-1]["order"] == last_order:
+                candidates.pop()
+            sentence = sentence[lead.end():]
+        last_order = len(candidates)
         if not sentence or any(a < start + len(part) and start < b for a, b in quoted):   # overlaps a quotation
             continue
         if _CITATION.search(sentence.translate(_DEVANAGARI_DIGITS)):

@@ -81,3 +81,11 @@ def test_same_first_author_but_different_coauthors_needs_no_letters():
     text = (BODY + "(Sharma, 2021; Sharma & Gurung, 2021)\n\nReferences\n\n"
             "Sharma, R. (2021). Floods. Journal, 1.\n\nSharma, R., & Gurung, P. (2021). Radio. Journal, 2.\n")
     assert "ref_same_author_year" not in codes(text)
+
+
+def test_numbered_vancouver_papers_get_no_apa_advice():
+    text = (BODY + "A claim. 1   Another claim. 2   A third claim. 3\n\nReferences\n"
+            "1. Yusuf S, Reddy S. Global burden. Circulation 2001;104:2746. doi:10.1161/hc4601.099487\n"
+            "2. Roth GA, Johnson C. Burden of disease. J Am Coll Cardiol 2017;70:1-25.\n"
+            "3. Ofori SN, Odia OJ. Risk assessment. Indian Heart J 2016;68:391-8.\n")
+    assert check_style(text) == []

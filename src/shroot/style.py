@@ -121,6 +121,8 @@ def _citation_rules(p: Paper, out: dict) -> None:
 def check_style(text: str) -> list[dict]:
     """APA 7 suggestions, most common first: [{"code", "count", "examples"}]."""
     p = read_paper(text)
+    if p.numbered:
+        return []                      # numbered styles (Vancouver, IEEE) follow other rules: no APA advice
     out: dict = {}
     if p.references:
         _reference_rules(p, out)

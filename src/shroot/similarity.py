@@ -89,12 +89,57 @@ def words(text: str, lang: str = "en") -> list[Word]:
     return out
 
 
+# Headings compared without spaces or case, so journal small capitals that a PDF gives back as
+# "r efer ences" or "R E F E R E N C E S" are still recognised.
+_HEADING_KEYS = {"references", "reference", "referencelist", "bibliography", "workscited", "literaturecited",
+                 "सन्दर्भ", "सन्दर्भसामग्री", "सन्दर्भसूची", "सन्दर्भग्रन्थ", "सन्दर्भग्रन्थसूची", "सन्दर्भहरू", "सन्दर्भसामग्रीहरू"}
+_NUMBERED_REF = re.compile(r"^[ \t]*\[?(\d{1,3})[.\])][ \t]+\S")
+_YEAR = re.compile(r"\b(?:1[89]\d\d|20\d\d|२०[०-९][०-९])\b")
+
+
+def _heading_key(line: str) -> str:
+    key = re.sub(r"[\s:.]+", "", line).lower()
+    return re.sub(r"^(?:\d+|[ivx]+)", "", key)              # "5. References", "V. REFERENCES"
+
+
+def _numbered_list_start(text: str, lines: list[tuple[int, str]]) -> int | None:
+    """A reference list with no heading: lines "1. …", "2. …", "3. …" late in the text, most with a year."""
+    for idx in range(len(lines) - 1, -1, -1):
+        pos, line = lines[idx]
+        m = _NUMBERED_REF.match(line)
+        if not m or m.group(1) != "1" or pos < len(text) * 0.3:
+            continue
+        entries = []
+        rest = lines[idx:]
+        starts = [i for i, (_, l) in enumerate(rest) if _NUMBERED_REF.match(l)]
+        numbers = [int(_NUMBERED_REF.match(rest[i][1]).group(1)) for i in starts]
+        if numbers[:3] != [1, 2, 3]:
+            continue
+        for a, b in zip(starts[:5], starts[1:6]):
+            entries.append(" ".join(l for _, l in rest[a:b]))
+        if sum(1 for e in entries if _YEAR.search(e)) >= max(2, len(entries) - 1):
+            return pos
+    return None
+
+
 def body_end(text: str) -> int:
-    """Where the reference list starts (the last 'References' heading in the second half), else len(text)."""
+    """Where the reference list starts, else len(text): the last 'References' heading after the first
+    30 % of the text, or else a numbered list of references near the end."""
     cut = len(text)
     for m in _REF_HEADING.finditer(text):
         if m.start() >= len(text) * 0.3:
             cut = m.start()
+    lines, pos = [], 0
+    for line in text.split("\n"):
+        lines.append((pos, line))
+        pos += len(line) + 1
+    for start, line in lines:
+        if start >= len(text) * 0.3 and len(line) <= 60 and _heading_key(line) in _HEADING_KEYS:
+            cut = start if cut == len(text) or start > cut else cut     # the last such heading wins
+    if cut == len(text):
+        found = _numbered_list_start(text, lines)
+        if found is not None:
+            cut = found
     return cut
 
 

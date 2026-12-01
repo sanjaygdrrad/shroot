@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 
 from .normalize import same_name, to_latin_digits
 from .references import Reference, parse_references
-from .similarity import _QUOTES, body_end, words
+from .similarity import _HEADING_KEYS, _QUOTES, _REF_HEADING, _heading_key, body_end, words
 
 _APPENDIX = re.compile(r"^[ \t]*(?:appendix|appendices|annex(?:es)?|परिशिष्ट|अनुसूची)\b.*$", re.IGNORECASE | re.MULTILINE)
 _HEADING_LINE = re.compile(r"^[^\n]*\n?")
@@ -57,7 +57,10 @@ def split_paper(text: str) -> tuple[str, str]:
     if end >= len(text):
         return text, ""
     refs = text[end:]
-    refs = _HEADING_LINE.sub("", refs, count=1)                   # drop the "References" heading itself
+    first_line = refs.split("\n", 1)[0]
+    is_heading = _heading_key(first_line) in _HEADING_KEYS or bool(_REF_HEADING.match(first_line))
+    if is_heading or not re.match(r"^[ \t]*\[?\d{1,3}[.\])][ \t]+\S", first_line):
+        refs = _HEADING_LINE.sub("", refs, count=1)     # drop the heading; keep reference "1. …" when there is none
     m = _APPENDIX.search(refs)
     if m:
         refs = refs[:m.start()]
@@ -112,12 +115,58 @@ def find_numbered(body: str) -> list[int]:
     return nums
 
 
+# Vancouver superscripts come out of PDFs as plain numbers after punctuation or a word: "mortality. 2,3",
+# "GCC). 9,10", "factors.5". Data looks similar ("aged 40–80", "51.3%"), so a number only counts when it
+# fits the Vancouver rule: references are numbered in order of first citation, so each new number is at
+# most one more than the highest seen so far, and none is larger than the reference list.
+_SUPERSCRIPT = re.compile(r"(?:(?<=[^\d\s][.,;:)\]’”])\s?|(?<=[A-Za-z]))(\d{1,3}(?:\s?[,–-]\s?\d{1,3})*)"
+                         r"(?![\d.,]\d|\s?%|\s?(?:mm|cm|kg|mg|ml|years?|yrs?|months?|days?|hours?|°|×))"
+                         r"(?=[.,;:)]|\s*$|\s+[A-Za-z‘“\"])", re.MULTILINE)   # then a word, not "(3.0)" or more numbers (tables)
+
+
+_NOT_A_CITATION = re.compile(r"(?:\b(?:No|Vol|vol|p|pp|Fig|Figs|Table|Tables|Ref|Eq|ed|eds|Ch|Sec|Suppl)\.?|\b(?:Table|Figure|Chapter|Section))\s*$")
+
+
+def find_superscripts(body: str, n_refs: int) -> list[int]:
+    if n_refs < 3:
+        return []
+    text = to_latin_digits(body)
+    out: list[int] = []
+    highest = 0
+    for m in _SUPERSCRIPT.finditer(text):
+        if _NOT_A_CITATION.search(text[max(0, m.start() - 8):m.start()]):
+            continue                                              # "No. 3", "Vol. 38", "p. 12", "Table 2"
+        nums: list[int] = []
+        for piece in re.split(r"\s?,\s?", m.group(1)):
+            rng = re.fullmatch(r"(\d+)(?:\s?[–-]\s?(\d+))?", piece)
+            if not rng:
+                nums = []
+                break
+            a, b = int(rng.group(1)), int(rng.group(2)) if rng.group(2) else None
+            nums.extend(range(a, b + 1) if b and 0 < b - a < 50 else [a])
+        if not nums or min(nums) < 1 or max(nums) > n_refs:
+            continue
+        new = sorted(x for x in set(nums) if x > highest)
+        if new and new != list(range(highest + 1, highest + 1 + len(new))):
+            continue                                              # skips numbers: data, not a citation
+        highest = max(highest, *nums)
+        out.extend(nums)
+    return out if len(set(out)) >= 3 else []
+
+
+def _numbered_list(refs_text: str) -> bool:
+    lines = [l for l in refs_text.split("\n") if l.strip()]
+    return sum(1 for l in lines[:40] if re.match(r"^[ \t]*\[?\d{1,3}[.\])][ \t]+\S", l)) >= 3
+
+
 def read_paper(text: str) -> Paper:
     text = text.replace("\r\n", "\n")
     body, refs_text = split_paper(text)
     p = Paper(text, body, refs_text, parse_references(refs_text) if refs_text else [], has_reference_list=bool(refs_text))
     p.citations = find_citations(body)
     numbered = find_numbered(body)
+    if not numbered and p.references and _numbered_list(refs_text):
+        numbered = find_superscripts(body, len(p.references))   # Vancouver superscripts
     if len(numbered) > len(p.citations):                       # the paper uses a numbered style
         p.numbered, p.citations = numbered, []
     return p
