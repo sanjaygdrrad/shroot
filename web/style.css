@@ -388,3 +388,19 @@ details[open] > summary::before { transform:none; }
 .icon-btn:hover { color:var(--bad); border-color:var(--bad); }
 .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap; }
 @media print { .save-note { display:none !important; } }
+
+/* ---------- Turnitin-style breakdown and small-match setting ---------- */
+.index-break { display:flex; flex-direction:column; align-items:center; gap:0; margin-top:4px; font-size:.72rem; color:var(--muted); line-height:1.35; }
+.index-break b { color:var(--ink); font-weight:700; }
+.opt-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px; font-size:.93rem; color:var(--ink); }
+.opt-row select { font:inherit; font-size:.93rem; color:var(--ink); background:var(--paper); border:1px solid var(--line); border-radius:8px; padding:5px 8px; }
+
+/* ---------- Your data: download / delete ---------- */
+.data-zone { margin-top:22px; padding-top:16px; border-top:1px solid var(--line); }
+.data-zone h3 { margin:0 0 4px; font-size:1rem; }
+.data-zone .row-btns { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; }
+.chip-danger { color:var(--bad); }
+.del-confirm { margin-top:12px; padding:12px; border:1px solid var(--bad); border-radius:10px; }
+.del-confirm p { margin:0 0 8px; font-size:.92rem; }
+.run-danger { background:var(--bad); border-color:var(--bad); color:var(--paper); width:auto; margin-top:0; }
+.run-danger:disabled { opacity:.45; cursor:not-allowed; }

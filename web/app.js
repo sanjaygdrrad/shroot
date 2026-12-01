@@ -323,7 +323,7 @@
         '<small>' + esc(t('words_checked', { n: digits(r.words.toLocaleString('en')) })) + '</small></div>' +
         '<p class="note">' + esc(t('sim_percent_rule')) + '</p>';
     }
-    const kindLabel = { abstract: 'kind_abstract', wikipedia: 'kind_wikipedia', open: 'kind_open' };
+    const kindLabel = { abstract: 'kind_abstract', fulltext: 'kind_fulltext', wikipedia: 'kind_wikipedia', open: 'kind_open' };
     const bars = r.per_source.map((s, i) => (['wikipedia', 'open'].includes(s.kind) && !(s.percent + s.percent_quoted)) ? '' :
       '<li class="c' + (i % 6) + '"><span class="sname">' + esc(s.name) + (kindLabel[s.kind] ? ' <small>(' + esc(t(kindLabel[s.kind])) + ')</small>' : '') + '</span><span class="bar"><span style="width:' + Math.min(100, s.percent + s.percent_quoted) + '%"></span></span><span class="sval">' + pct(s.percent) +
       (s.percent_quoted ? ' <small>(+' + pct(s.percent_quoted) + ' “ ”)</small>' : '') + '</span></li>').join('');
@@ -442,6 +442,38 @@
     return works;
   }
 
+  // Open-access full texts of the cited works, from Europe PMC. Only the DOIs are sent. Anything that
+  // fails (not open access, no PMC copy, service down) just leaves that work compared by its abstract.
+  const EPMC = 'https://www.ebi.ac.uk/europepmc/webservices/rest/';
+  const MAX_FULLTEXTS = 30, MAX_FULLTEXT_CHARS = 200000;
+  function textFromJats(xml) {
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    const body = doc.getElementsByTagName('body')[0];
+    if (!body || doc.getElementsByTagName('parsererror').length) return '';
+    ['xref', 'table-wrap', 'fig', 'disp-formula', 'inline-formula', 'supplementary-material', 'ref-list', 'fn-group']
+      .forEach((tag) => Array.from(body.getElementsByTagName(tag)).forEach((el) => el.parentNode && el.parentNode.removeChild(el)));
+    const abs = Array.from(doc.getElementsByTagName('abstract')).map((a) => a.textContent);
+    const parts = Array.from(body.querySelectorAll('title, p')).map((el) => el.textContent);
+    return abs.concat(parts).map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n').slice(0, MAX_FULLTEXT_CHARS);
+  }
+  async function fetchFullTexts(dois) {
+    const out = {};
+    const list = Array.from(new Set(dois.filter(Boolean).map((d) => d.toLowerCase()))).slice(0, MAX_FULLTEXTS);
+    await pool(list.map((doi) => async () => {
+      try {
+        const s = await getJSON(EPMC + 'search?format=json&resultType=lite&pageSize=1&query=' + encodeURIComponent('DOI:"' + doi + '"'));
+        const hit = s.data && s.data.resultList && (s.data.resultList.result || [])[0];
+        if (!hit || !hit.pmcid || hit.isOpenAccess !== 'Y' || (hit.doi || '').toLowerCase() !== doi) return;
+        const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 20000);
+        try {
+          const r = await fetch(EPMC + encodeURIComponent(hit.pmcid) + '/fullTextXML', { signal: ctl.signal });
+          if (r.ok) { const text = textFromJats(await r.text()); if (text) out[doi] = text; }
+        } finally { clearTimeout(timer); }
+      } catch (e) { /* full texts are a bonus: the abstract is used instead */ }
+    }), 4, () => {});
+    return out;
+  }
+
   $('#paper-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!py) return;
@@ -458,7 +490,7 @@
       steps(STEPS, 2);
       const found = Object.keys(dois);
       Object.values(searches).forEach((s) => (s && s.crossref || []).forEach((it) => found.push(it.DOI)));
-      const works = await fetchWorks(found);
+      const [works, fulltexts] = await Promise.all([fetchWorks(found), fetchFullTexts(found)]);
       let open = { wiki_pages: [], open_works: [], wikiOk: false, oaOk: false };
       if (openSearch && plan.probes.length) {
         steps(STEPS, 3, { done: 0, total: plan.probes.length * 2 });
@@ -467,7 +499,7 @@
       steps(STEPS, STEPS.length - 1); await nextFrame();
       const extra = $$('.source', $('#paper-sources')).map((el, i) => ({ name: $('.src-name', el).value.trim() || t('source_n', { n: i + 1 }), text: $('.src-text', el).value }))
         .filter((s) => s.text.trim());
-      const rep = call('paper_report', { text, dois, searches, works, extra_sources: extra, lang, docx: paperDocx, wiki_pages: open.wiki_pages, open_works: open.open_works });
+      const rep = call('paper_report', { text, dois, searches, works, extra_sources: extra, lang, docx: paperDocx, wiki_pages: open.wiki_pages, open_works: open.open_works, min_match_words: Number($('#min-match').value) || 0, fulltexts });
       rep.open_search = { on: openSearch, probes: plan.probes.length, wiki: open.wiki_pages.length, works: open.open_works.length, wikiOk: open.wikiOk, oaOk: open.oaOk };
       steps(STEPS, STEPS.length);
       renderReport(rep, fileLabel.hidden ? '' : paperFileName, await sha256(text));
@@ -496,6 +528,9 @@
     const n = (x) => esc(num(x));
     const date = fmtDate(new Date());
     const unquotedPassages = sim.passages.filter((p) => !p.quoted).length;
+    const pubWords = sumBy('abstract') + sumBy('open') + sumBy('fulltext');
+    const breakdown = sources.length ? '<span class="index-break"><span>' + esc(t('br_pub')) + ' <b>' + share(pubWords) + '</b></span><span>' +
+      esc(t('br_web')) + ' <b>' + share(sumBy('wikipedia')) + '</b></span><span>' + esc(t('br_yours')) + ' <b>' + share(sumBy('yours')) + '</b></span></span>' : '';
     const styleCount = (r.style || []).reduce((k, f) => k + f.count, 0);
     // Open-source rows say what really happened: searched, not searched, nothing to search, or the search failed.
     const os = r.open_search || { on: false };
@@ -508,13 +543,14 @@
 
     let rows = group(t('g_sim')) +
       row(t('m_sim_overall'), '<b>' + pct(sim.percent) + '</b>', sim.percent > 0 ? 'review' : 'ok') +
-      row(t('m_sim_abs'), share(sumBy('abstract')), sumBy('abstract') ? 'review' : 'ok') +
+      row(t('m_sim_abs'), share(sumBy('abstract') + sumBy('fulltext')), sumBy('abstract') + sumBy('fulltext') ? 'review' : 'ok') +
       row(t('m_sim_yours'), share(sumBy('yours')), sumBy('yours') ? 'review' : 'ok') +
       openRow(t('m_sim_wiki'), 'wikipedia', 'wikiOk') + openRow(t('m_sim_open'), 'open', 'oaOk') +
       row(t('m_sim_quoted'), pct(sim.percent_quoted), 'info') +
       row(t('m_passages'), n(unquotedPassages), unquotedPassages ? 'review' : 'ok') +
       row(t('m_sources'), n(sources.length), 'info') +
-      row(t('m_quotes'), pct(r.quotation_share), 'info');
+      row(t('m_quotes'), pct(r.quotation_share), 'info') +
+      row(t('m_min_match'), r.min_match_words ? esc(t('mm_ignored', { n: num(r.min_match_words) })) : esc(t('mm_none')), 'info');
 
     rows += group(t('g_refs'));
     if (r.has_reference_list) {
@@ -531,7 +567,7 @@
         row(t('m_cites_missing'), n(c.missing.length), c.missing.length ? 'fix' : 'ok') +
         row(t('m_cites_uncited'), n(c.uncited.length), c.uncited.length ? 'review' : 'ok') +
         (c.style === 'numbered' ? '' : row(t('m_cites_year'), n(c.year_mismatch.length), c.year_mismatch.length ? 'fix' : 'ok')) +
-        row(t('m_style'), n(styleCount), styleCount ? 'review' : 'ok');
+        (r.style_numbered ? row(t('m_style'), esc(t('style_na')), 'info') : row(t('m_style'), n(styleCount), styleCount ? 'review' : 'ok'));
     } else {
       rows += row(t('m_refs_total'), esc(t('no_list')), 'review');
     }
@@ -549,16 +585,16 @@
       .sort((a, b) => (b.matched_words + b.matched_words_quoted) - (a.matched_words + a.matched_words_quoted)).slice(0, 5);
     const topRows = top.length ? top.map((x, k) => '<tr><td class="num">' + digits(k + 1) + '</td><td><span class="dot c' + (x.i % 6) + '"></span>' +
         (x.url ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.name) + '</a>' : esc(x.name)) + '</td><td>' +
-        esc(t({ abstract: 'type_abstract', wikipedia: 'type_wikipedia', open: 'type_open' }[x.kind] || 'type_yours')) + '</td><td class="num">' + n(x.matched_words + x.matched_words_quoted) + '</td><td class="num">' +
+        esc(t({ abstract: 'type_abstract', fulltext: 'type_fulltext', wikipedia: 'type_wikipedia', open: 'type_open' }[x.kind] || 'type_yours')) + '</td><td class="num">' + n(x.matched_words + x.matched_words_quoted) + '</td><td class="num">' +
         pct(x.percent + x.percent_quoted) + '</td></tr>').join('')
       : '<tr><td colspan="5">' + esc(t('top_none')) + '</td></tr>';
 
     return '<div class="sheet">' +
       '<div class="sheet-head"><div><p class="rep-kicker">स्रोत · Shroot</p><h2>' + esc(t('sheet_title')) + '</h2></div>' +
-      '<div class="index-box"><span class="index-num">' + (sources.length ? pct(sim.percent) : '–') + '</span><span class="index-l">' + esc(t('overall_sim')) + '</span></div></div>' +
+      '<div class="index-box"><span class="index-num">' + (sources.length ? pct(sim.percent) : '–') + '</span><span class="index-l">' + esc(t('overall_sim')) + '</span>' + breakdown + '</div></div>' +
       '<table class="kv"><caption>' + esc(t('doc_h')) + '</caption>' +
       '<tr><th scope="row">' + esc(t('d_file')) + '</th><td>' + esc(fileName || t('d_pasted')) + '</td><th scope="row">' + esc(t('d_mode')) + '</th><td>' + esc(t('d_mode_val')) + '</td></tr>' +
-      '<tr><th scope="row">' + esc(t('d_words')) + '</th><td>' + n(r.words) + '</td><th scope="row">' + esc(t('d_date')) + '</th><td>' + esc(date) + '</td></tr>' +
+      '<tr><th scope="row">' + esc(t('d_words')) + '</th><td>' + n(r.words) + ' <small>· ' + esc(t('chars_fmt', { n: num(r.characters || 0) })) + '</small></td><th scope="row">' + esc(t('d_date')) + '</th><td>' + esc(date) + '</td></tr>' +
       '<tr><th scope="row">' + esc(t('d_fp')) + '</th><td class="fp" colspan="1">' + esc(fp || '—') + '</td><th scope="row">' + esc(t('d_version')) + '</th><td>Shroot v' + esc(r.version) + '</td></tr>' +
       '</table>' +
       '<table class="metrics"><caption>' + esc(t('m_h')) + '</caption><thead><tr><th scope="col">' + esc(t('m_check')) + '</th><th scope="col">' + esc(t('m_result')) +
@@ -585,7 +621,8 @@
 
     // 1 · similarity
     html += '<section class="rep-sec"><h2>' + esc(t('sec_sim')) + '</h2><p class="note">' +
-      esc(t('sim_scope', { a: num(nAbs), b: nYours ? t('sim_scope_b', { m: num(nYours) }) : '' })) +
+      esc(t('sim_scope', { a: num(nAbs + (r.fulltexts_compared || 0)), b: nYours ? t('sim_scope_b', { m: num(nYours) }) : '' })) +
+      (r.fulltexts_compared ? ' ' + esc(t('sim_scope_full', { f: num(r.fulltexts_compared) })) : '') +
       (r.open_search && r.open_search.on && (r.open_search.wikiOk || r.open_search.oaOk) ? ' ' + esc(t('sim_scope_open', { p: num(r.open_search.probes), w: num(r.open_search.wiki), o: num(r.open_search.works) })) : '') +
       ' ' + esc(t('sim_percent_rule')) + '</p>' +
       (sim.passages.length ? simHTML(sim, sources, true) : '<div class="verdict ok"><strong>' + esc(t('sim_zero')) + '</strong></div>' + simHTML(sim, sources, true)) +
@@ -607,7 +644,7 @@
       html += '<section class="rep-sec"><h2>' + esc(t('sec_cites')) + '</h2>' + ch + '</section>';
     }
     if (r.has_reference_list) {
-      html += '<section class="rep-sec"><h2>' + esc(t('sec_style')) + '</h2>' + styleHTML(r.style || [], num) + '</section>';
+      html += '<section class="rep-sec"><h2>' + esc(t('sec_style')) + '</h2>' + (r.style_numbered ? '<p class="note">' + esc(t('style_numbered_note')) + '</p>' : styleHTML(r.style || [], num)) + '</section>';
     }
     html += '<section class="rep-sec"><h2>' + esc(t('sec_integ')) + '</h2>' + integrityHTML(r.integrity, num) + '</section>';
     html += '<section class="rep-sec about"><h2>' + esc(t('sec_about')) + '</h2><p>' + esc(t('about_report')) + '</p><p class="note">https://sanjaygdrrad.github.io/shroot/</p></section>';
@@ -799,7 +836,7 @@
   $('#acct-profile').addEventListener('click', () => {
     closeMenu();
     $('#p-name').value = me.name || ''; $('#p-university').value = me.university || ''; $('#p-level').value = me.level || '';
-    $('#profile-msg').hidden = true; profileDlg.showModal(); $('#p-name').focus();
+    $('#profile-msg').hidden = true; $('#data-msg').hidden = true; hideDelete(); profileDlg.showModal(); $('#p-name').focus();
   });
   $('#profile-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -810,6 +847,40 @@
     if (r.ok) { setUser(r.user); profileDlg.close(); toast(t('saved')); }
     else if (r.status === 401) { session.clear(); setUser(null); profileDlg.close(); openSignin(); }
     else { msg.hidden = false; msg.classList.add('bad'); msg.textContent = errText(r.error); }
+  });
+
+  // Your data: download it (as a JSON file) or delete the account. The email must be typed to delete.
+  function dataMsg(text, bad) { const m = $('#data-msg'); m.hidden = !text; m.textContent = text || ''; m.classList.toggle('bad', !!bad); }
+  function signedOutBy401() { session.clear(); setUser(null); profileDlg.close(); openSignin(); }
+  function hideDelete() { $('#del-confirm').hidden = true; $('#del-email').value = ''; $('#del-go').disabled = true; $('#data-delete').hidden = false; }
+  $('#data-export').addEventListener('click', async () => {
+    const btn = $('#data-export'); btn.disabled = true; dataMsg('');
+    const r = await api('GET', '/v1/me/export');
+    btn.disabled = false;
+    if (r.status === 401) { signedOutBy401(); return; }
+    if (!r.ok || !r.export) { dataMsg(errText(r.error), true); return; }
+    const blob = new Blob([JSON.stringify(r.export, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'shroot-my-data-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    dataMsg(t('data_exported', { n: digits(String(r.export.reports.length)) }));
+  });
+  $('#data-delete').addEventListener('click', () => {
+    dataMsg(''); $('#data-delete').hidden = true; $('#del-confirm').hidden = false; $('#del-email').focus();
+  });
+  $('#del-cancel').addEventListener('click', () => { hideDelete(); $('#data-delete').focus(); });
+  $('#del-email').addEventListener('input', () => {
+    $('#del-go').disabled = $('#del-email').value.trim().toLowerCase() !== (me && me.email || '').toLowerCase();
+  });
+  $('#del-email').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (!$('#del-go').disabled) $('#del-go').click(); } });
+  $('#del-go').addEventListener('click', async () => {
+    const btn = $('#del-go'); btn.disabled = true;
+    const r = await api('POST', '/v1/me/delete', { confirm_email: $('#del-email').value });
+    if (r.status === 401) { signedOutBy401(); return; }
+    if (!r.ok) { btn.disabled = false; dataMsg(r.error === 'confirm_email_mismatch' ? t('del_mismatch') : errText(r.error), true); return; }
+    session.clear(); setUser(null); profileDlg.close(); hideDelete();
+    toast(t('acct_deleted')); acctBtn.focus();
   });
 
   $('#acct-signout').addEventListener('click', async () => {

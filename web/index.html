@@ -59,7 +59,7 @@
         <span class="mode-sub">Thesis, report or article written in English · instructions in English</span>
       </label>
     </div>
-    <p class="privacy"><span data-icon="lock"></span><span data-t="privacy">Your writing stays on your device. Nothing is uploaded or stored. Only reference titles and DOIs are sent to Crossref and OpenAlex (free public databases) to look them up.</span></p>
+    <p class="privacy"><span data-icon="lock"></span><span data-t="privacy">Your writing stays on your device. Nothing is uploaded or stored. Only reference titles and DOIs are sent to Crossref and OpenAlex (free public databases) to look them up, and DOIs to Europe PMC for open-access full texts.</span></p>
   </section>
 
   <p id="loading" class="loading" role="status" data-t="loading">Getting the checker ready… The first visit takes a moment.</p>
@@ -98,6 +98,15 @@
       <div class="opt-check">
         <label><input type="checkbox" id="open-search" checked> <span data-t="open_search">Also search Wikipedia and open research</span></label>
         <span class="hint" data-t="open_search_hint">Sends up to 8 short phrases (8 words each) from your paper to Wikipedia and OpenAlex. Nothing else from your paper leaves your device.</span>
+      </div>
+      <div class="opt-row">
+        <label for="min-match" data-t="min_match_lbl">Ignore matches shorter than</label>
+        <select id="min-match">
+          <option value="0" data-t="mm_off">Show all matches</option>
+          <option value="8" data-t="mm_8">8 words</option>
+          <option value="12" data-t="mm_12">12 words</option>
+          <option value="20" data-t="mm_20">20 words</option>
+        </select>
       </div>
       <button class="run" id="paper-run" disabled data-t="paper_run">Check my paper</button>
       <ol class="steps" id="paper-steps" hidden aria-live="polite"></ol>
@@ -178,7 +187,7 @@
     <input type="email" id="signin-email" autocomplete="email" required maxlength="254">
     <p class="dlg-msg" id="signin-msg" role="status" hidden></p>
     <button class="run" id="signin-send" data-t="send_link">Send sign-in link</button>
-    <p class="hint" data-t="acct_privacy">Your account stores only your email, name, university and level, never your writing.</p>
+    <p class="hint" data-t="acct_privacy">Your account stores only your email, name, university and level, never your writing. You can download or delete it any time from Profile.</p>
   </form>
 </dialog>
 
@@ -202,6 +211,24 @@
     </select>
     <p class="dlg-msg" id="profile-msg" role="status" hidden></p>
     <button class="run" id="profile-save" data-t="save">Save</button>
+    <section class="data-zone" aria-labelledby="data-h">
+      <h3 id="data-h" data-t="data_h">Your data</h3>
+      <p class="hint" data-t="data_help">Download everything Shroot keeps about you, or delete it all. Your writing is never stored, so it is not in either.</p>
+      <div class="row-btns">
+        <button type="button" class="chip" id="data-export"><span data-icon="download"></span> <span data-t="data_export">Download my data</span></button>
+        <button type="button" class="chip chip-danger" id="data-delete"><span data-icon="trash-2"></span> <span data-t="data_delete">Delete my account</span></button>
+      </div>
+      <div class="del-confirm" id="del-confirm" hidden>
+        <p data-t="del_warn">This deletes your account, all your saved reports and signs out every browser. It can't be undone. Checks still work without an account.</p>
+        <label class="lbl" for="del-email" data-t="del_type">Type your email address to confirm</label>
+        <input type="email" id="del-email" autocomplete="off" spellcheck="false" maxlength="254">
+        <div class="row-btns">
+          <button type="button" class="chip" id="del-cancel" data-t="cancel">Cancel</button>
+          <button type="button" class="run run-danger" id="del-go" disabled data-t="del_go">Delete my account for ever</button>
+        </div>
+      </div>
+      <p class="dlg-msg" id="data-msg" role="status" hidden></p>
+    </section>
   </form>
 </dialog>
 
