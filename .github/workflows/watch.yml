@@ -1,0 +1,84 @@
+# Keeps an eye on the live service. GitHub emails you when a scheduled run fails
+# (GitHub → your avatar → Settings → Notifications → Actions: "Send notifications for failed workflows only").
+#
+#  - uptime:  every 30 minutes, https://api.sanzay.com.np/v1/health must answer {"ok":true}
+#             (the API is up and can reach its database). Three tries before it counts as down.
+#  - website: the Shroot page on GitHub Pages must load.
+#  - email:   every Monday (and when started by hand), checks the DNS records that keep sign-in emails out of
+#             spam: SPF, DKIM and DMARC for sanzay.com.np. The run summary lists what was found.
+#
+# Note: GitHub pauses scheduled workflows in a repository with no commits for 60 days; any push restarts them.
+
+name: Watch
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"      # every 30 minutes (not on the hour, when GitHub is busiest)
+    - cron: "23 3 * * 1"        # Mondays 03:23 UTC (09:08 Nepal time)
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  uptime:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '7,37 * * * *'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: API health
+        run: |
+          for i in 1 2 3; do
+            body=$(curl -sS --max-time 20 https://api.sanzay.com.np/v1/health || true)
+            echo "try $i: $body"
+            if echo "$body" | grep -q '"ok":true'; then
+              echo "### API is up" >> "$GITHUB_STEP_SUMMARY"
+              echo '```' >> "$GITHUB_STEP_SUMMARY"; echo "$body" >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "### API is DOWN or cannot reach its database" >> "$GITHUB_STEP_SUMMARY"
+          echo "Last answer: \`$body\`" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+      - name: Website
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -sS -o page.html -w '%{http_code}' --max-time 20 https://sanjaygdrrad.github.io/shroot/ || true)
+            if [ "$code" = "200" ] && grep -q 'app.js' page.html; then echo "Website ok"; exit 0; fi
+            echo "try $i: HTTP $code"; sleep 30
+          done
+          echo "### Website is DOWN (HTTP $code)" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
+  email:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 3 * * 1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      DOMAIN: sanzay.com.np
+      DKIM_SELECTOR: default          # cPanel's DKIM selector
+    steps:
+      - name: SPF, DKIM, DMARC
+        run: |
+          sudo apt-get -qq install -y dnsutils >/dev/null 2>&1 || true
+          q() { dig +short "$1" "$2" @1.1.1.1 | tr -d '"' | tr '\n' ' '; }
+          mx=$(q "$DOMAIN" MX)
+          spf=$(q "$DOMAIN" TXT | grep -o 'v=spf1[^ ]*\( [^v][^ ]*\)*' || true)
+          dkim=$(q "$DKIM_SELECTOR._domainkey.$DOMAIN" TXT)
+          dmarc=$(q "_dmarc.$DOMAIN" TXT | grep -o 'v=DMARC1.*' || true)
+          fail=0
+          {
+            echo "### Email records for $DOMAIN"
+            echo "| Record | Status | Value |"
+            echo "|---|---|---|"
+            echo "| MX | $([ -n "$mx" ] && echo ✅ || echo ❌) | \`${mx:-missing}\` |"
+            echo "| SPF | $([ -n "$spf" ] && echo ✅ || echo ❌) | \`${spf:-missing}\` |"
+            echo "| DKIM ($DKIM_SELECTOR) | $(echo "$dkim" | grep -q 'p=' && echo ✅ || echo ❌) | \`$(echo "${dkim:-missing}" | cut -c1-60)\` |"
+            echo "| DMARC | $([ -n "$dmarc" ] && echo ✅ || echo ❌) | \`${dmarc:-missing}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ -n "$spf" ] || { echo "::error::No SPF record: sign-in emails may go to spam"; fail=1; }
+          echo "$dkim" | grep -q 'p=' || { echo "::error::No DKIM key at $DKIM_SELECTOR._domainkey.$DOMAIN"; fail=1; }
+          [ -n "$dmarc" ] || { echo "::error::No DMARC record at _dmarc.$DOMAIN"; fail=1; }
+          if echo "$spf" | grep -q '+all'; then echo "::error::SPF ends in +all: anyone may send as $DOMAIN"; fail=1; fi
+          exit $fail
