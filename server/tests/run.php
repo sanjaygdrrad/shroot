@@ -7,7 +7,7 @@ declare(strict_types=1);
 // WARNING: drops every table in that database first. Never point it at the live database.
 require dirname(__DIR__) . '/src/bootstrap.php';
 
-use Shroot\{App, Db, Http, Mailer, Migrator};
+use Shroot\{App, Backup, Db, Http, Mailer, Migrator};
 
 $db = ['dsn' => getenv('SHROOT_TEST_DSN') ?: 'mysql:host=127.0.0.1;dbname=shroot_test;charset=utf8mb4',
        'user' => getenv('SHROOT_TEST_USER') ?: 'shroot_test', 'password' => getenv('SHROOT_TEST_PASSWORD') ?: ''];
@@ -227,6 +227,44 @@ check("other students' data is untouched", $left("SELECT COUNT(*) FROM users WHE
     && $left("SELECT COUNT(*) FROM reports r JOIN users u ON u.id = r.user_id WHERE u.email = 'asha@example.org'") === 200);
 $pdo->exec('DELETE FROM rate_limits');                                // the test used up this hour's sign-in links
 check('signing in again makes a fresh, empty account', ($get('/v1/reports', $signIn('chandra@example.org'))->data['reports'] ?? null) === []);
+
+echo "Daily backup\n";
+$snapshot = static function () use ($pdo): array {
+    $out = [];
+    foreach ($pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_NUM) as [$t]) {
+        $out[$t] = $pdo->query("SELECT * FROM `$t` ORDER BY 1")->fetchAll(PDO::FETCH_ASSOC);
+    }
+    return $out;
+};
+$pdo->exec("UPDATE users SET name = 'O''Brien \\\\ \"quoted\"; DROP TABLE users; -- नेपाली' WHERE email = 'asha@example.org'");   // awkward text survives
+$before = $snapshot();
+$bdir = sys_get_temp_dir() . '/shroot-test-backups-' . getmypid();
+$r = (new Backup($pdo, $bdir))->run();
+check('backup made with the restricted database user', is_file($r['file']) && $r['tables'] === count($before) && $r['rows'] > 200);
+check('backup file is private (600) and complete', (fileperms($r['file']) & 0777) === 0600 && !glob($bdir . '/*.part')
+    && str_contains((string) gzdecode((string) file_get_contents($r['file'])), '-- End of backup'));
+$pdo->exec("DELETE FROM users WHERE email = 'asha@example.org'");                  // something goes wrong…
+$pdo->exec("INSERT INTO users (email, created_at) VALUES ('intruder@example.org', UTC_TIMESTAMP())");
+$admin = new PDO($db['dsn'], getenv('SHROOT_TEST_ADMIN_USER') ?: 'root', getenv('SHROOT_TEST_ADMIN_PASSWORD') ?: '',
+    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$admin->exec((string) gzdecode((string) file_get_contents($r['file'])));           // …restore, as phpMyAdmin would
+$admin = null;
+check('restoring the backup brings every table back exactly', $snapshot() === $before);
+// keep 14 days: older backups go, the newest three always stay
+$day = 86400; $now = time();
+foreach ([1, 5, 13, 15, 20, 40] as $age) {
+    touch($bdir . '/shroot-' . gmdate('Ymd-His', $now - $age * $day) . '.sql.gz');
+}
+$removed = (new Backup($pdo, $bdir, 14))->prune($now);
+check('backups older than 14 days are removed', count($removed) === 3 && count(glob($bdir . '/shroot-*.sql.gz')) === 4);
+array_map('unlink', glob($bdir . '/*') ?: []);
+foreach ([30, 40, 50, 60] as $age) {
+    touch($bdir . '/shroot-' . gmdate('Ymd-His', $now - $age * $day) . '.sql.gz');
+}
+(new Backup($pdo, $bdir, 14))->prune($now);
+check('…but the newest three are always kept (if the backup job stopped)', count(glob($bdir . '/shroot-*.sql.gz')) === 3);
+array_map('unlink', glob($bdir . '/*') ?: []);
+@rmdir($bdir);
 
 array_map('unlink', glob($outbox . '/*.eml') ?: []);
 @rmdir($outbox);

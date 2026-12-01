@@ -45,6 +45,33 @@ Tokens and session keys are stored only as HMAC hashes keyed with the server sec
 
 After that, every push to `main` that touches `server/` is tested and deployed by `.github/workflows/server.yml`.
 
+## Daily backup
+`bin/backup.php` writes a gzipped SQL dump of the database to `~/shroot-backups/` (outside the website folder,
+so it can't be downloaded and the deploy never touches it) and keeps 14 days, always at least the newest three.
+It uses the app's own database user: no extra privileges are needed.
+
+cPanel → **Cron Jobs** → Add New Cron Job: *Once Per Day*, at a quiet hour (for example minute `17`, hour `21`,
+which is 03:02 Nepal time if the server runs on UTC), with the command
+```bash
+/usr/local/bin/ea-php83 ~/api.sanzay.com.np/bin/backup.php
+```
+(`ea-php83` is PHP 8.3, the version the API runs on; the plain `php` command may be an older one.)
+Set the **Cron Email** at the top of that page to your address. The script prints one line when it works and
+exits with an error when it doesn't, so cron emails you either way: check the first email, then you can add
+`> /dev/null` to the command so that only failures are emailed.
+
+To restore: phpMyAdmin → `sanzaydot_shroot` → Import → choose the `.sql.gz` file. Or, in Terminal:
+`gunzip -c ~/shroot-backups/shroot-YYYYMMDD-HHMMSS.sql.gz | mysql -u sanzaydot_shroot -p sanzaydot_shroot`.
+
+## Watching the live service
+`.github/workflows/watch.yml` checks `/v1/health` and the website every 30 minutes, and the email DNS records
+every Monday. GitHub emails you when a check fails. Start it by hand from GitHub → Actions → Watch → Run workflow.
+
+If the email check fails, add the missing record in cPanel → **Email Deliverability** (it can install SPF and
+DKIM with one click) and, for DMARC, in cPanel → **Zone Editor**: a TXT record named `_dmarc` with the value
+`v=DMARC1; p=quarantine; rua=mailto:YOUR-ADDRESS`. Start with `p=none` for a week if other services also send
+mail as `sanzay.com.np`.
+
 ## Run the tests locally
 ```bash
 SHROOT_TEST_USER=shroot_test SHROOT_TEST_PASSWORD=… SHROOT_TEST_ADMIN_USER=… SHROOT_TEST_ADMIN_PASSWORD=… php server/tests/run.php
