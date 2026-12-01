@@ -29,6 +29,7 @@
         <button type="button" class="acct-btn" id="acct-btn" aria-haspopup="true" aria-expanded="false"></button>
         <div class="acct-menu" id="acct-menu" hidden>
           <p class="acct-who" id="acct-who"></p>
+          <button type="button" class="acct-item" id="acct-reports"><span data-icon="history"></span> <span data-t="my_reports">My reports</span></button>
           <button type="button" class="acct-item" id="acct-profile"><span data-icon="circle-user-round"></span> <span data-t="profile">Profile</span></button>
           <button type="button" class="acct-item" id="acct-signout"><span data-icon="log-out"></span> <span data-t="sign_out">Sign out</span></button>
         </div>
@@ -202,6 +203,15 @@
     <p class="dlg-msg" id="profile-msg" role="status" hidden></p>
     <button class="run" id="profile-save" data-t="save">Save</button>
   </form>
+</dialog>
+
+<dialog class="dlg dlg-wide" id="reports-dlg" aria-labelledby="reports-h">
+  <div class="dlg-body">
+    <button type="button" class="dlg-close" data-close data-ta="close"><span data-icon="x"></span></button>
+    <h2 id="reports-h" data-t="my_reports">My reports</h2>
+    <p class="help" data-t="reports_help">Your saved checks. Only the numbers and the fingerprint are kept, never your text.</p>
+    <div id="reports-list" aria-live="polite"></div>
+  </div>
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

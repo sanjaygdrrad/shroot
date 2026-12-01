@@ -577,7 +577,7 @@
     const num = (n) => digits(Number(n).toLocaleString('en'));
     const nAbs = r.abstracts_compared, nYours = sources.filter((x) => x.kind === 'yours').length;
 
-    let html = '<div class="rep-actions"><button type="button" class="chip print" id="rep-print-1">' + icon('printer') + ' ' + esc(t('pdf_summary')) + '</button>' +
+    let html = '<p class="save-note" id="save-note" hidden></p><div class="rep-actions"><button type="button" class="chip print" id="rep-print-1">' + icon('printer') + ' ' + esc(t('pdf_summary')) + '</button>' +
       '<button type="button" class="chip print" id="rep-print-all">' + icon('printer') + ' ' + esc(t('pdf_full')) + '</button></div>';
     html += sheetHTML(r, fileName, fp, num);
     html += '<div class="rep-details"><h2 class="details-h">' + esc(t('details_h')) + '</h2>';
@@ -628,6 +628,7 @@
       $$('details.textview', out).forEach((d) => { d.open = true; });
       window.print();
     });
+    saveToHistory(r, fp);
     out.focus({ preventScroll: true }); out.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
@@ -829,6 +830,59 @@
     if (got.lang && got.lang !== lang) setMode(got.lang, true);
     useSigninCode(got.code);
   });
+
+  // ---------- report history (signed in only; numbers and fingerprint only) ----------
+  function summaryOf(r, fp) {
+    const c = r.references.counts, cit = r.citations;
+    return { fingerprint: fp, lang, shroot_version: r.version, words: r.words,
+      similarity: r.similarity.percent, quoted: r.similarity.percent_quoted, sources_compared: r.similarity.per_source.length,
+      references_total: r.has_reference_list ? r.references.results.length : 0,
+      reference_problems: r.has_reference_list ? (c.doi_mismatch || 0) + (c.doi_not_found || 0) + (c.check_details || 0) : 0,
+      citation_issues: r.has_reference_list ? cit.missing.length + cit.year_mismatch.length + cit.uncited.length : 0,
+      style_suggestions: (r.style || []).reduce((k, f) => k + f.count, 0), integrity_warnings: r.integrity.warnings };
+  }
+  async function saveToHistory(r, fp) {
+    const note = $('#save-note');
+    if (!note || !fp || !r.words) return;
+    note.hidden = false; note.classList.remove('bad');
+    if (!me) {
+      note.innerHTML = icon('history') + ' ' + esc(t('history_hint')) + ' <button type="button" class="linkish" id="save-signin">' + esc(t('sign_in')) + '</button>';
+      $('#save-signin').addEventListener('click', () => openSignin());
+      return;
+    }
+    const res = await api('POST', '/v1/reports', summaryOf(r, fp));
+    if (res.ok) note.innerHTML = icon('check', 'ico-ok') + ' ' + esc(t('history_saved'));
+    else { note.classList.add('bad'); note.textContent = t('history_failed'); }
+  }
+
+  const reportsDlg = $('#reports-dlg');
+  async function showReports() {
+    const box = $('#reports-list');
+    box.innerHTML = '<p class="note">' + esc(t('loading_reports')) + '</p>';
+    if (!reportsDlg.open) reportsDlg.showModal();
+    const res = await api('GET', '/v1/reports');
+    if (res.status === 401) { reportsDlg.close(); session.clear(); setUser(null); openSignin(); return; }
+    if (!res.ok) { box.innerHTML = '<p class="dlg-msg bad">' + esc(t('err_network')) + '</p>'; return; }
+    if (!res.reports.length) { box.innerHTML = '<p class="note">' + esc(t('no_reports')) + '</p>'; return; }
+    const num = (n) => digits(Number(n).toLocaleString('en'));
+    box.innerHTML = '<div class="rep-table-wrap"><table class="rep-table"><thead><tr><th scope="col">' + esc(t('h_date')) + '</th><th scope="col">' +
+      esc(t('d_words')) + '</th><th scope="col">' + esc(t('card_similarity')) + '</th><th scope="col">' + esc(t('h_refs')) + '</th><th scope="col">' +
+      esc(t('h_cites')) + '</th><th scope="col">' + esc(t('h_integrity')) + '</th><th scope="col">' + esc(t('h_fingerprint')) + '</th><th scope="col"><span class="sr">' +
+      esc(t('delete')) + '</span></th></tr></thead><tbody>' + res.reports.map((x) => '<tr><td>' + esc(fmtDate(new Date(x.created_at))) +
+      ' <small>' + (x.lang === 'ne' ? 'ने' : 'EN') + '</small></td><td class="num">' + num(x.words) + '</td><td class="num">' + (x.sources_compared ? pct(x.similarity) : '–') +
+      '</td><td class="num">' + num(x.reference_problems) + ' / ' + num(x.references_total) + '</td><td class="num">' + num(x.citation_issues) +
+      '</td><td class="num">' + num(x.integrity_warnings) + '</td><td><code title="' + esc(x.fingerprint) + '">' + esc(x.fingerprint.slice(0, 8)) + '…</code></td>' +
+      '<td><button type="button" class="icon-btn" data-del="' + esc(x.id) + '" aria-label="' + esc(t('delete')) + '" title="' + esc(t('delete')) + '">' +
+      icon('trash-2') + '</button></td></tr>').join('') + '</tbody></table></div><p class="hint">' + esc(t('reports_fp_hint')) + '</p>';
+  }
+  $('#reports-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-del]'); if (!b) return;
+    if (!window.confirm(t('confirm_delete'))) return;
+    b.disabled = true;
+    const res = await api('POST', '/v1/reports/delete', { id: b.dataset.del });
+    if (res.ok || res.status === 404) showReports(); else { b.disabled = false; toast(t('err_network'), true); }
+  });
+  $('#acct-reports').addEventListener('click', () => { closeMenu(); showReports(); });
 
   async function initAccount() {
     if (pendingSignin) {
