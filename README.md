@@ -8,7 +8,7 @@ Shroot helps students at Nepali universities (Bachelor's, Master's, MPhil and Ph
 
 Choose **नेपाली पेपर** or **English paper**. The whole interface, the messages and the text matching follow your choice. No account, no upload. It works on a phone.
 
-> **Status:** v0.9. **Whole-paper report** with a **one-page PDF summary**: references, citations, **APA 7 style suggestions**, similarity (cited works, your sources, **Wikipedia and open research**), quotations and **text integrity**. Installable on phones, works offline after the first visit. Plain white design with an optional dark mode. Optional sign-in by email link (no password) with **My reports**, a history of your checks that keeps only the summary numbers and the fingerprint. Every check still works without an account, and the server never receives any writing.
+> **Status:** v0.11. **Whole-paper report** with a **one-page PDF summary**: references, citations (author–year and **numbered styles such as Vancouver and IEEE**), **APA 7 style suggestions**, similarity (cited works, with the **whole article when it is open access in Europe PMC**, your sources, **Wikipedia and open research**) broken down by source type like Turnitin, an option to **ignore short matches**, quotations and **text integrity**. Installable on phones, works offline after the first visit. Plain white design with an optional dark mode. Optional sign-in by email link (no password) with **My reports**, a history of your checks that keeps only the summary numbers and the fingerprint, and **download or delete your data** at any time. Every check still works without an account, and the server never receives any writing.
 
 ## Whole-paper report (web app, ★ tab)
 Open your paper or paste it. Shroot finds the reference list itself and gives one printable report (save it as a PDF for your supervisor):
@@ -43,6 +43,7 @@ Phase 2 continues with accounts and payments (Mero Dream, eSewa/Khalti) on the p
 | 2 | **Similarity check against the student's own sources:** copied or lightly changed passages, side by side | ✅ web |
 | 3 | **Similarity check against open sources:** Wikipedia (English and Nepali) and research abstracts on OpenAlex, including works the paper does not cite | ✅ web |
 | 4 | **Citation-style help:** APA 7 suggestions for the reference list and in-text citations | ✅ web |
+| 4b | **Numbered citation styles** (Vancouver, IEEE): superscript citation numbers and reference lists without a heading, as journal PDFs give them | ✅ web |
 | 5 | Guidance on disclosing AI use | ✅ web |
 | 6 | Nepali-language interface | ✅ web |
 | 7 | **Text-integrity check:** hidden characters, look-alike letters, hidden Word text | ✅ web |
