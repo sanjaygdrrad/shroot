@@ -1,0 +1,78 @@
+# Browser tests (tests/browser): the real page in Chromium, with the real PHP API and a MySQL database for the
+# account tests. Outside services (Crossref, OpenAlex, Wikipedia, Europe PMC) get fixed answers.
+# Runs on pull requests and other branches; on main, the "Web app" workflow runs it before publishing.
+name: Browser tests
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+  workflow_call: {}
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root-ci
+          MYSQL_DATABASE: shroot_test
+        ports: ["3306:3306"]
+        options: --health-cmd="mysqladmin ping -proot-ci" --health-interval=5s --health-timeout=5s --health-retries=20
+    defaults:
+      run:
+        working-directory: tests/browser
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: tests/browser/package-lock.json
+      - name: Install test tools
+        run: npm ci && npx playwright install --with-deps chromium
+
+      - name: Start the API (PHP built-in server, test database, emails to a folder)
+        working-directory: server
+        run: |
+          mysql -h127.0.0.1 -uroot -proot-ci -e "
+            CREATE USER 'shroot_test'@'%' IDENTIFIED BY 'test-ci';
+            GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES ON shroot_test.* TO 'shroot_test'@'%';"
+          mkdir -p "$RUNNER_TEMP/outbox"
+          cat > "$RUNNER_TEMP/config.php" <<PHP
+          <?php return ['db' => ['dsn' => 'mysql:host=127.0.0.1;dbname=shroot_test;charset=utf8mb4', 'user' => 'shroot_test', 'password' => 'test-ci'],
+            'secret' => str_repeat('c1', 32), 'allowed_origins' => ['http://localhost:8765'], 'app_url' => 'http://localhost:8765/',
+            'debug' => false, 'check_mx' => false,
+            'mail' => ['from' => 'no-reply@sanzay.com.np', 'from_name' => 'Shroot', 'outbox' => '$RUNNER_TEMP/outbox']];
+          PHP
+          export SHROOT_CONFIG="$RUNNER_TEMP/config.php"
+          php bin/migrate.php
+          nohup php -S 127.0.0.1:8099 -t public public/index.php > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8099/v1/health && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/api.log"; exit 1
+        env:
+          SHROOT_CONFIG: ${{ runner.temp }}/config.php
+
+      - name: Browser tests
+        env:
+          CI: "1"
+          SHROOT_API_LOCAL: http://127.0.0.1:8099
+          SHROOT_OUTBOX: ${{ runner.temp }}/outbox
+        run: npx playwright test
+
+      - name: Keep the report of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: tests/browser/playwright-report/
+          retention-days: 14

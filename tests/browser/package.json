@@ -1,0 +1,13 @@
+{
+  "name": "shroot-browser-tests",
+  "private": true,
+  "description": "End-to-end tests of the Shroot web app in a real browser (Playwright). See README.md.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "jszip": "3.10.1",
+    "pyodide": "0.26.4"
+  }
+}
