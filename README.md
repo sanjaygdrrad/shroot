@@ -4,11 +4,11 @@
 
 Shroot helps students at Nepali universities (Bachelor's, Master's, MPhil and PhD) check **their own** thesis or report **before submission**: are the references real, and is the writing properly quoted, paraphrased and cited?
 
-### **[→ Try it free in your browser](https://sanjaygdrrad.github.io/shroot/)** &nbsp; [![CI](https://github.com/sanjaygdrrad/shroot/actions/workflows/ci.yml/badge.svg)](https://github.com/sanjaygdrrad/shroot/actions/workflows/ci.yml)
+### **[→ Try it free in your browser](https://sanjaygdrrad.github.io/shroot/)** &nbsp; [![CI](https://github.com/sanjaygdrrad/shroot/actions/workflows/ci.yml/badge.svg)](https://github.com/sanjaygdrrad/shroot/actions/workflows/ci.yml) [![Browser tests](https://github.com/sanjaygdrrad/shroot/actions/workflows/pages.yml/badge.svg)](https://github.com/sanjaygdrrad/shroot/actions/workflows/pages.yml)
 
 Choose **नेपाली पेपर** or **English paper**. The whole interface, the messages and the text matching follow your choice. No account, no upload. It works on a phone.
 
-> **Status:** v0.11. **Whole-paper report** with a **one-page PDF summary**: references, citations (author–year and **numbered styles such as Vancouver and IEEE**), **APA 7 style suggestions**, similarity (cited works, with the **whole article when it is open access in Europe PMC**, your sources, **Wikipedia and open research**) broken down by source type like Turnitin, an option to **ignore short matches**, quotations and **text integrity**. Installable on phones, works offline after the first visit. Plain white design with an optional dark mode. Optional sign-in by email link (no password) with **My reports**, a history of your checks that keeps only the summary numbers and the fingerprint, and **download or delete your data** at any time. Every check still works without an account, and the server never receives any writing.
+> **Status:** v0.12. **Whole-paper report** with a **one-page PDF summary**: references, citations (author–year and **numbered styles such as Vancouver and IEEE**), **APA 7 style suggestions**, similarity (cited works, with the **whole article when it is open access in Europe PMC**, your sources, **Wikipedia and open research**) broken down by source type like Turnitin, an option to **ignore short matches**, quotations and **text integrity**. Long theses are checked in the background, so the page never freezes. Installable on phones, works offline after the first visit. Plain white design with an optional dark mode. Optional sign-in by email link (no password) with **My reports**, a history of your checks that keeps only the summary numbers and the fingerprint, and **download or delete your data** at any time. Every check still works without an account, and the server never receives any writing. See [Privacy and terms](https://sanjaygdrrad.github.io/shroot/privacy.html).
 
 ## Whole-paper report (web app, ★ tab)
 Open your paper or paste it. Shroot finds the reference list itself and gives one printable report (save it as a PDF for your supervisor):
@@ -105,10 +105,10 @@ Shroot is a self-check to get ready for submission, not a replacement for your u
 python scripts/build_web.py
 python -m http.server -d _site 8000      # then open http://localhost:8000
 ```
-The page loads the Shroot Python package into the browser with [Pyodide](https://pyodide.org), so the web app and the tests run the same code. `.github/workflows/pages.yml` tests and publishes it to GitHub Pages on every push to `main`.
+The page loads the Shroot Python package into the browser with [Pyodide](https://pyodide.org), so the web app and the tests run the same code. `.github/workflows/pages.yml` tests it (Python tests, then the [browser tests](tests/browser/README.md) in a real browser) and publishes it to GitHub Pages on every push to `main`. Nothing is published if a test fails.
 
 ## Credits
-Icons: [Lucide](https://lucide.dev) (lucide-static v1.57.0, ISC licence), copied into `web/icons.js` with their licence notice. Python in the browser: [Pyodide](https://pyodide.org). Reference data: [Crossref](https://www.crossref.org) and [OpenAlex](https://openalex.org). Open-source matching: [Wikipedia](https://www.wikipedia.org).
+Icons: [Lucide](https://lucide.dev) (lucide-static v1.57.0, ISC licence), copied into `web/icons.js` with their licence notice. Python in the browser: [Pyodide](https://pyodide.org). Reference data: [Crossref](https://www.crossref.org) and [OpenAlex](https://openalex.org). Open-access full texts: [Europe PMC](https://europepmc.org). Open-source matching: [Wikipedia](https://www.wikipedia.org).
 
 ---
 Built by [Sanzay Bhandari](https://sanzay.com.np) · MIT licence
