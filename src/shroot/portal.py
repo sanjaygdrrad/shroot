@@ -10,6 +10,7 @@ The browser passes the services' answers through unchanged:
 """
 from __future__ import annotations
 
+import re
 import urllib.parse
 import unicodedata
 
@@ -22,6 +23,9 @@ from .style import check_style
 from .paper import cross_check, quotation_share, read_paper
 from .references import Reference, parse_references
 from .similarity import compare, segments
+
+
+FULLTEXT_MIN_WORDS = 200                                       # shorter: an abstract or a stub, not a full text
 
 
 def plan_refs(text: str) -> dict:
@@ -84,13 +88,18 @@ def plan_paper(text: str) -> dict:
 
 def paper_report(text: str, dois: dict | None = None, searches: dict | None = None, works: dict | None = None,
                  extra_sources: list | None = None, lang: str = "en", docx: bytes | None = None,
-                 wiki_pages: list | None = None, open_works: list | None = None) -> dict:
+                 wiki_pages: list | None = None, open_works: list | None = None, min_match_words: int = 0,
+                 fulltexts: dict | None = None) -> dict:
     """The full report. works: {doi: OpenAlex work} for abstracts (DOIs from the references and from search matches).
     docx: the original Word file's bytes, when the paper was opened from one (for hidden-text and history checks).
-    wiki_pages: [{"lang": "en"|"ne", "title", "text"}] and open_works: [OpenAlex works] found by the open-source search."""
+    wiki_pages: [{"lang": "en"|"ne", "title", "text"}] and open_works: [OpenAlex works] found by the open-source search.
+    min_match_words: ignore matching passages shorter than this many words (0 = keep all), like Turnitin's
+    "exclude small matches".
+    fulltexts: {doi: text} open-access full texts (Europe PMC) of cited works; used in place of the abstract."""
     p = read_paper(text)
     refs, checks = _results(p.references, _lookup(dois, searches, lang), lang)
     works = {k.lower(): v for k, v in (works or {}).items() if v}
+    fulltexts = {k.lower(): v for k, v in (fulltexts or {}).items() if v and len(v.split()) >= FULLTEXT_MIN_WORDS}
 
     sources, meta = [], []
     for i, c in enumerate(checks):                            # abstracts of the works the paper cites
@@ -99,10 +108,11 @@ def paper_report(text: str, dois: dict | None = None, searches: dict | None = No
         doi = (c.record.get("doi") or "").lower()
         abstract = abstract_from_openalex(works[doi]) if doi in works else ""
         abstract = abstract or c.record.get("abstract") or ""
-        if len(abstract.split()) >= 20:
+        full = fulltexts.get(doi, "")
+        if full or len(abstract.split()) >= 20:
             who = c.ref.first_author or (c.record.get("authors") or ["?"])[0]
-            sources.append({"name": f"{who} {c.ref.year or c.record.get('year') or ''}".strip(), "text": abstract})
-            meta.append({"kind": "abstract", "ref": i, "doi": doi})
+            sources.append({"name": f"{who} {c.ref.year or c.record.get('year') or ''}".strip(), "text": full or abstract})
+            meta.append({"kind": "fulltext" if full else "abstract", "ref": i, "doi": doi})
     for s in extra_sources or []:
         if (s.get("text") or "").strip():
             sources.append({"name": s.get("name") or f"Source {len(sources) + 1}", "text": s["text"]})
@@ -110,7 +120,7 @@ def paper_report(text: str, dois: dict | None = None, searches: dict | None = No
     _add_open_sources(sources, meta, checks, wiki_pages, open_works)
 
     # Wider searches find related texts that share common phrases; only longer passages count for them.
-    mins = {i: OPEN_MIN_WORDS for i, m in enumerate(meta) if m["kind"] in ("wikipedia", "open")}
+    mins = {i: max(min_match_words, OPEN_MIN_WORDS if m["kind"] in ("wikipedia", "open") else 0) for i, m in enumerate(meta)}
     sim = compare_texts(text, sources, lang, mins)
     for m, ps in zip(meta, sim["per_source"]):
         ps.update(m)
@@ -119,15 +129,19 @@ def paper_report(text: str, dois: dict | None = None, searches: dict | None = No
     x["uncited"] = [{"index": i, "raw": names[i]} for i in x["uncited"]]
     return {
         "words": sim["words"],
+        "characters": len(re.sub(r"\s+", "", p.body)),            # without spaces, reference list excluded
+        "min_match_words": min_match_words,
         "has_reference_list": p.has_reference_list,
         "references": refs,
         "citations": x,
         "similarity": sim,
         "abstracts_compared": sum(1 for m in meta if m["kind"] == "abstract"),
+        "fulltexts_compared": sum(1 for m in meta if m["kind"] == "fulltext"),
         "quotation_share": quotation_share(p.body),
         "integrity": integrity_report(text, docx, sim["words"]),
         "version": __version__,
         "style": check_style(text) if p.has_reference_list else [],
+        "style_numbered": bool(p.numbered),
     }
 
 

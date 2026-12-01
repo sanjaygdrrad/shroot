@@ -182,3 +182,33 @@ def test_report_includes_apa_style_suggestions():
     rep = paper_report(PAPER.replace("(Khadka, 2020)", "(Khadka 2020)"))
     assert {f["code"] for f in rep["style"]} >= {"cite_comma"}
     assert paper_report("No reference list here (Sharma 2021).")["style"] == []
+
+
+def test_ignore_small_matches_and_character_count():
+    from shroot.portal import paper_report
+    src = "Community radio remains the most trusted channel in rural Nepal during the long monsoon season."
+    text = ("Introduction\n\n" + "My own words about floods in Nepal and how people hear warnings. " * 6 +
+            "Community radio remains the most trusted channel in rural Nepal. Floods in the hills are common.\n")
+    every = paper_report(text, extra_sources=[{"name": "S", "text": src}])
+    assert every["similarity"]["passages"] and every["similarity"]["passages"][0]["words"] == 10
+    assert paper_report(text, extra_sources=[{"name": "S", "text": src}], min_match_words=12)["similarity"]["passages"] == []
+    assert every["characters"] == len("".join(text.split())) and every["min_match_words"] == 0
+
+
+def test_open_access_full_text_replaces_the_abstract():
+    """A sentence from deep inside the cited article (not in its abstract) is only found with the full text."""
+    from shroot.portal import paper_report, plan_paper
+    inside = "Convolutional networks with rectified units trained on very large labelled image sets now beat earlier hand engineered features"
+    body = " ".join(f"Filler sentence number {i} about representation learning in many layers." for i in range(40))
+    full = ABSTRACT + " " + body + " " + inside + ". " + body
+    paper = PAPER.replace("Introduction", "Introduction\n" + inside + " (LeCun et al., 2015).", 1)
+    dois, searches = answers(plan_paper(paper))
+    no_full = paper_report(paper, dois, searches)
+    with_full = paper_report(paper, dois, searches, fulltexts={"10.1038/NATURE14539": full})
+    assert no_full["fulltexts_compared"] == 0
+    assert with_full["fulltexts_compared"] == 1 and with_full["abstracts_compared"] == 0
+    src = with_full["similarity"]["per_source"][0]
+    assert src["kind"] == "fulltext" and src["name"] == "LeCun 2015"
+    assert any(p["words"] >= 18 for p in with_full["similarity"]["passages"] if p["source"] == 0)
+    short = paper_report(paper, dois, searches, fulltexts={"10.1038/nature14539": "Too short to be a full text."})
+    assert short["fulltexts_compared"] == 0                           # a stub never replaces the abstract
