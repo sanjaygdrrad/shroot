@@ -8,7 +8,7 @@ Shroot helps students at Nepali universities (Bachelor's, Master's, MPhil and Ph
 
 Choose **नेपाली पेपर** or **English paper**. The whole interface, the messages and the text matching follow your choice. No account, no upload. It works on a phone.
 
-> **Status:** v0.8. **Whole-paper report** with a **one-page PDF summary**: references, citations, **APA 7 style suggestions**, similarity (cited works, your sources, **Wikipedia and open research**), quotations and **text integrity**. Installable on phones, works offline after the first visit. Plain white design with an optional dark mode. Optional sign-in by email link (no password); every check still works without an account, and the account never receives any writing.
+> **Status:** v0.9. **Whole-paper report** with a **one-page PDF summary**: references, citations, **APA 7 style suggestions**, similarity (cited works, your sources, **Wikipedia and open research**), quotations and **text integrity**. Installable on phones, works offline after the first visit. Plain white design with an optional dark mode. Optional sign-in by email link (no password) with **My reports**, a history of your checks that keeps only the summary numbers and the fingerprint. Every check still works without an account, and the server never receives any writing.
 
 ## Whole-paper report (web app, ★ tab)
 Open your paper or paste it. Shroot finds the reference list itself and gives one printable report (save it as a PDF for your supervisor):
