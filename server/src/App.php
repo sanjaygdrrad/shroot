@@ -42,6 +42,9 @@ final class App
                     ['POST', '/v1/auth/logout'] => $this->auth($req)->logout($req->header('authorization')),
                     ['GET', '/v1/me'] => $this->signedIn($req, static fn (array $u) => Response::json(['ok' => true, 'user' => Auth::profile($u)])),
                     ['POST', '/v1/me'] => $this->signedIn($req, fn (array $u) => $this->auth($req)->updateProfile($u, $req->json())),
+                    ['GET', '/v1/reports'] => $this->signedIn($req, fn (array $u) => (new Reports($this->db()))->list($u)),
+                    ['POST', '/v1/reports'] => $this->signedIn($req, fn (array $u) => (new Reports($this->db()))->save($u, $req->json())),
+                    ['POST', '/v1/reports/delete'] => $this->signedIn($req, fn (array $u) => (new Reports($this->db()))->delete($u, $req->json())),
                     default => Response::error('not_found', 404),
                 };
             }

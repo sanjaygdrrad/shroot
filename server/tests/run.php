@@ -41,11 +41,11 @@ $pdo = Db::connect($db);          // everything below runs with the restricted u
 
 echo "Migrations\n";
 $m = new Migrator($pdo, dirname(__DIR__) . '/migrations');
-check('first run applies all migrations', $m->run() === ['001_accounts.sql', '002_rate_limits.sql']);
+check('first run applies all migrations', $m->run() === ['001_accounts.sql', '002_rate_limits.sql', '003_reports.sql']);
 check('second run applies nothing', $m->run() === []);
 $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
 sort($tables);
-check('tables created', $tables === ['institutions', 'login_tokens', 'rate_limits', 'schema_migrations', 'sessions', 'users'], implode(',', $tables));
+check('tables created', $tables === ['institutions', 'login_tokens', 'rate_limits', 'reports', 'schema_migrations', 'sessions', 'users'], implode(',', $tables));
 $pdo->exec("INSERT INTO users (email, created_at) VALUES ('a@example.org', UTC_TIMESTAMP())");
 $dup = false;
 try { $pdo->exec("INSERT INTO users (email, created_at) VALUES ('a@example.org', UTC_TIMESTAMP())"); } catch (PDOException) { $dup = true; }
@@ -145,6 +145,48 @@ check('rate-limit table holds no emails', (int) $pdo->query("SELECT COUNT(*) FRO
 $broken = new App(['mail' => ['from' => 'no-reply@sanzay.com.np', 'smtp' => ['host' => '127.0.0.1', 'port' => 1, 'secure' => '', 'user' => 'x', 'pass' => 'x']]] + $config, $pdo);
 $r = $broken->handle(new Http('POST', '/v1/auth/request', ['content-type' => 'application/json'], json_encode(['email' => 'x@example.org']), '198.51.100.1'));
 check('mail failure is reported, without details', $r->status === 503 && $r->data['error'] === 'mail_failed' && $r->data['message'] === '');
+
+echo "Report history\n";
+$signIn = static function (string $email) use ($post, $lastMail, $tokenFrom): array {
+    $post('/v1/auth/request', ['email' => $email]);
+    return ['authorization' => 'Bearer ' . $post('/v1/auth/verify', ['token' => $tokenFrom($lastMail())])->data['session']];
+};
+$asha = $signIn('asha@example.org');
+$bina = $signIn('bina@example.org');
+$summary = ['fingerprint' => str_repeat('a1', 32), 'lang' => 'ne', 'shroot_version' => '0.8.0', 'words' => 5123, 'similarity' => 12.34,
+    'quoted' => 4, 'sources_compared' => 7, 'references_total' => 42, 'reference_problems' => 3, 'citation_issues' => 2,
+    'style_suggestions' => 5, 'integrity_warnings' => 0];
+check('saving needs sign-in', $post('/v1/reports', $summary)->status === 401);
+$r = $post('/v1/reports', $summary, $asha);
+$id = (string) ($r->data['report']['id'] ?? '');
+check('report saved', $r->status === 201 && strlen($id) === 16 && $r->data['report']['similarity'] === 12.3 && $r->data['report']['words'] === 5123);
+check('no internal ids or user ids in the answer', !array_key_exists('user_id', $r->data['report']) && preg_match('/^[A-Za-z0-9]{16}$/', $id) === 1);
+foreach (['fingerprint' => 'not-a-hash', 'similarity' => 140, 'words' => -5, 'lang' => 'fr', 'shroot_version' => '<b>x</b>',
+          'citation_issues' => 'many', 'reference_problems' => 2.5] as $k => $bad) {
+    check("invalid $k refused", $post('/v1/reports', [$k => $bad] + $summary, $asha)->status === 422);
+}
+$cols = $pdo->query('SHOW COLUMNS FROM reports')->fetchAll(PDO::FETCH_COLUMN);
+check('the table has no column for text or file names', !array_intersect($cols, ['text', 'title', 'file_name', 'filename', 'name', 'body']));
+$list = $get('/v1/reports', $asha)->data['reports'] ?? [];
+check('history lists the report', count($list) === 1 && $list[0]['id'] === $id && $list[0]['fingerprint'] === str_repeat('a1', 32));
+check("another student can't see it", ($get('/v1/reports', $bina)->data['reports'] ?? null) === []);
+check("another student can't delete it", $post('/v1/reports/delete', ['id' => $id], $bina)->status === 404
+    && count($get('/v1/reports', $asha)->data['reports']) === 1);
+check('the owner can delete it', $post('/v1/reports/delete', ['id' => $id], $asha)->status === 200
+    && $get('/v1/reports', $asha)->data['reports'] === []);
+$uid = (int) $pdo->query("SELECT id FROM users WHERE email = 'asha@example.org'")->fetchColumn();
+$ins = $pdo->prepare("INSERT INTO reports (public_id, user_id, created_at, lang, fingerprint, shroot_version, words, similarity, quoted,
+    sources_compared, references_total, reference_problems, citation_issues, style_suggestions, integrity_warnings)
+    VALUES (?, ?, UTC_TIMESTAMP() - INTERVAL 2 HOUR - INTERVAL ? SECOND, 'en', ?, '0.8.0', 100, 1, 0, 0, 0, 0, 0, 0, 0)");
+for ($i = 0; $i < 200; $i++) {
+    $ins->execute([sprintf('old%013d', $i), $uid, $i, str_repeat('b2', 32)]);
+}
+$post('/v1/reports', $summary, $asha);
+check('at most 200 kept: the oldest is dropped', (int) $pdo->query("SELECT COUNT(*) FROM reports WHERE user_id = $uid")->fetchColumn() === 200
+    && (int) $pdo->query("SELECT COUNT(*) FROM reports WHERE public_id = 'old0000000000199'")->fetchColumn() === 0);
+$pdo->exec("DELETE FROM users WHERE email = 'bina@example.org'");
+check('deleting an account deletes its reports and sessions', (int) $pdo->query(
+    "SELECT COUNT(*) FROM sessions s LEFT JOIN users u ON u.id = s.user_id WHERE u.id IS NULL")->fetchColumn() === 0);
 
 array_map('unlink', glob($outbox . '/*.eml') ?: []);
 @rmdir($outbox);

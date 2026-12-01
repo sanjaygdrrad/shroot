@@ -25,6 +25,9 @@ All POST bodies are JSON (`Content-Type: application/json`). Signed-in calls sen
 | POST | `/v1/auth/logout` | ends this session |
 | GET | `/v1/me` | the signed-in user's profile |
 | POST | `/v1/me` | update `name`, `university`, `level` (bachelor, master, mphil, phd, other), `lang` (en, ne) |
+| GET | `/v1/reports` | the signed-in student's saved checks (newest first, up to 100 shown) |
+| POST | `/v1/reports` | save one check's summary: `fingerprint` (SHA-256 of the text), `lang`, `shroot_version`, `words`, `similarity`, `quoted`, `sources_compared`, `references_total`, `reference_problems`, `citation_issues`, `style_suggestions`, `integrity_warnings`. Numbers only: no text and no file name. At most 200 kept per student |
+| POST | `/v1/reports/delete` | `{id}`: delete one of your own saved checks |
 
 The emailed link opens the Shroot page (`…/shroot/#signin=…`), which posts the token to `/v1/auth/verify`.
 Email scanners that open links to check them don't run the page's script, so they can't use the link up.
