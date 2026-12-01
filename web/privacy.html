@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy and terms · Shroot</title>
+<meta name="description" content="What Shroot keeps, what leaves your device, and the terms for using it. In English and Nepali.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e5e52'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fbf8f1' font-family='sans-serif'%3E%E0%A4%B8%3C/text%3E%3C/svg%3E">
+<script>try { if (localStorage.getItem("shroot-theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Martel:wght@600;800&family=Mukta:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="legal">
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><span class="mark" aria-hidden="true">स</span> Shroot <span class="ne" lang="ne">स्रोत</span></a>
+    <nav class="top-actions" aria-label="Language">
+      <a href="#en" id="to-en" lang="en">English</a>
+      <a href="#ne" id="to-ne" lang="ne">नेपाली</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="wrap legal-body">
+
+<article id="doc-en" lang="en">
+  <h1>Privacy and terms</h1>
+  <p class="legal-date">Last updated: 1 December 2026 · Shroot v0.12</p>
+
+  <section class="card legal-short">
+    <h2>In short</h2>
+    <ul>
+      <li><b>Your writing never leaves your device.</b> Papers, files and sources are checked inside your browser. They are never uploaded or stored.</li>
+      <li>Only <b>reference details</b> (titles, authors, DOIs) and, if you leave it on, <b>up to 8 short phrases</b> are sent to public research databases, to look things up.</li>
+      <li>An account is <b>optional</b>. It keeps your email, profile and the <b>numbers</b> of your checks, never any text. You can download or delete it any time.</li>
+      <li>No adverts, no tracking, no analytics, no cookies. Nothing is sold or shared.</li>
+    </ul>
+  </section>
+
+  <h2>1. What stays on your device</h2>
+  <p>The text of your paper, the files you open (.docx, .pdf, .txt) and the sources you add are read and checked by Shroot's code running in your own browser. Shroot has no server that receives them, so there is nothing of your writing for us to keep, leak or hand over.</p>
+
+  <h2>2. What leaves your device, and to whom</h2>
+  <table class="legal-table">
+    <thead><tr><th scope="col">Sent to</th><th scope="col">What</th><th scope="col">Why</th></tr></thead>
+    <tbody>
+      <tr><td>Crossref, OpenAlex</td><td>The DOIs in your reference list, and search words made from reference titles and authors</td><td>To check that each reference exists and to fetch abstracts of the works you cite</td></tr>
+      <tr><td>Europe PMC</td><td>The DOIs of the works you cite</td><td>To fetch the full text of open-access articles</td></tr>
+      <tr><td>Wikipedia, OpenAlex</td><td>Up to 8 phrases of 8 words from your paper, only if "Also search Wikipedia and open research" is on</td><td>To find open texts that your paper may match</td></tr>
+      <tr><td>jsDelivr, cdnjs, Google Fonts</td><td>Ordinary requests for program files and fonts (no text of yours)</td><td>To run the checker and show the page</td></tr>
+      <tr><td>GitHub Pages</td><td>Ordinary requests for the page</td><td>It hosts the Shroot website</td></tr>
+    </tbody>
+  </table>
+  <p>Like any website, these services see your network (IP) address and browser type when your browser contacts them. Their own privacy policies apply to that.</p>
+
+  <h2>3. If you create an account</h2>
+  <p>Signing in is optional and uses a link sent to your email (no password). The account is kept on Shroot's server (api.sanzay.com.np, run on a shared hosting provider). It holds:</p>
+  <ul>
+    <li><b>Your profile:</b> email address, and if you add them, your name, university and level; your language; when the account was made and when you last signed in.</li>
+    <li><b>Signed-in browsers:</b> a description of the browser (for example "Chrome on Android") and when it signed in and was last used. A sign-in lasts 30 days, or until you sign out.</li>
+    <li><b>My reports:</b> for each saved check, only the summary numbers (words, similarity %, number of reference problems and so on), the Shroot version, the date, and the fingerprint (SHA-256) of the checked text. A fingerprint cannot be turned back into text. No text and no file name are stored. At most 200 reports are kept; older ones are removed.</li>
+    <li><b>Sign-in links and limits:</b> stored only as scrambled values (hashes). Links work once, for 15 minutes, and are deleted within a day. The counters that stop too many sign-in emails are deleted within two days.</li>
+  </ul>
+  <p>We only email you sign-in links and, if you delete your account, a short notice. Never newsletters or adverts.</p>
+  <p><b>Your choices:</b> in <i>Profile</i> you can download everything the server holds about you (a JSON file) or delete your account. Deleting removes your profile, reports and every sign-in at once. The server database is backed up daily and backups are kept for 14 days, so deleted data is gone from the backups within 14 days.</p>
+  <p>The hosting provider keeps ordinary web server logs (IP address, time, address requested) for a limited time, as all web hosts do.</p>
+
+  <h2>4. Storage in your browser</h2>
+  <p>Shroot uses no cookies. It keeps a few things in your browser's local storage: your light or dark choice, and, when signed in, your sign-in key and a copy of your profile. Signing out removes the last two. The browser also caches the program files so Shroot opens quickly and works offline.</p>
+
+  <h2>5. Terms of use</h2>
+  <ul>
+    <li><b>Free and open source.</b> Shroot is free to use and published under the MIT licence. It is provided as it is, without warranty.</li>
+    <li><b>A self-check, not a decision.</b> Shroot helps you find and fix problems before you submit. It compares your paper with the works you cite, your sources and some open texts, not the whole internet or other students' theses, so it can miss copying and can flag text that is fine. Its results are not an official plagiarism finding. Your university's rules and tools decide.</li>
+    <li><b>Use it honestly.</b> Check your own work, or work you are allowed to check. Don't use Shroot to disguise copied work.</li>
+    <li><b>Fair use of the service.</b> Don't overload the server or the databases it uses, for example with automated sign-ups. We may limit or stop access that does.</li>
+    <li><b>Outside services.</b> Crossref, OpenAlex, Europe PMC and Wikipedia are run by others and are sometimes slow or down. When they are, some checks are skipped and the report says so.</li>
+    <li><b>Changes.</b> If this page changes, the date above changes. Important changes are also noted in the project's history on GitHub.</li>
+  </ul>
+
+  <h2>6. Contact</h2>
+  <p>Shroot is made in Nepal by <a href="https://sanzay.com.np" target="_blank" rel="noopener">Sanzay Bhandari</a>. For questions about your data, use the contact details on that site. To report a mistake in Shroot, <a href="https://github.com/sanjaygdrrad/shroot/issues" target="_blank" rel="noopener">open an issue on GitHub</a> (it is public, so don't include personal details).</p>
+  <p><a href="./">← Back to Shroot</a></p>
+</article>
+
+<article id="doc-ne" lang="ne" hidden>
+  <h1>गोपनीयता र सर्तहरू</h1>
+  <p class="legal-date">पछिल्लो पटक अद्यावधिक: १ डिसेम्बर २०२६ · स्रोत v0.12</p>
+
+  <section class="card legal-short">
+    <h2>छोटकरीमा</h2>
+    <ul>
+      <li><b>तपाईंको लेख तपाईंको उपकरणबाट कहिल्यै बाहिर जाँदैन।</b> पेपर, फाइल र स्रोत तपाईंकै ब्राउजरभित्र जाँचिन्छन्। ती कहिल्यै अपलोड वा सुरक्षित गरिँदैनन्।</li>
+      <li>खोजका लागि केवल <b>सन्दर्भका विवरण</b> (शीर्षक, लेखक, DOI) र, रोज्नुभएको भए, <b>बढीमा ८ वटा छोटा वाक्यांश</b> सार्वजनिक अनुसन्धान डाटाबेसमा पठाइन्छन्।</li>
+      <li>खाता <b>ऐच्छिक</b> हो। यसमा तपाईंको इमेल, प्रोफाइल र जाँचका <b>अंक</b> मात्र रहन्छन्, कुनै पाठ होइन। जुनसुकै बेला डाउनलोड गर्न वा मेटाउन सकिन्छ।</li>
+      <li>विज्ञापन, ट्र्याकिङ, एनालिटिक्स र कुकी केही छैन। केही पनि बेचिँदैन वा अरूलाई दिइँदैन।</li>
+    </ul>
+  </section>
+
+  <h2>१. तपाईंको उपकरणमै के रहन्छ</h2>
+  <p>तपाईंको पेपरको पाठ, खोल्नुभएका फाइल (.docx, .pdf, .txt) र थप्नुभएका स्रोत तपाईंकै ब्राउजरमा चल्ने स्रोतको कोडले पढ्छ र जाँच्छ। तिनलाई ग्रहण गर्ने स्रोतको कुनै सर्भर छैन, त्यसैले तपाईंको लेखको केही पनि हामीसँग राख्ने, चुहिने वा अरूलाई दिने कुरै आउँदैन।</p>
+
+  <h2>२. तपाईंको उपकरणबाट के, कसलाई जान्छ</h2>
+  <table class="legal-table">
+    <thead><tr><th scope="col">कसलाई</th><th scope="col">के</th><th scope="col">किन</th></tr></thead>
+    <tbody>
+      <tr><td>Crossref, OpenAlex</td><td>सन्दर्भ सूचीका DOI, र सन्दर्भका शीर्षक तथा लेखकबाट बनेका खोज शब्द</td><td>हरेक सन्दर्भ साँच्चै छ कि छैन जाँच्न र उल्लेख गरिएका लेखका सारांश ल्याउन</td></tr>
+      <tr><td>Europe PMC</td><td>उल्लेख गरिएका लेखका DOI</td><td>खुला पहुँचका लेखको पूर्ण पाठ ल्याउन</td></tr>
+      <tr><td>Wikipedia, OpenAlex</td><td>"Wikipedia र खुला अनुसन्धानमा पनि खोज्नुहोस्" रोजिएको भए मात्र, पेपरबाट ८ शब्दका बढीमा ८ वाक्यांश</td><td>तपाईंको पेपरसँग मिल्न सक्ने खुला पाठ भेट्टाउन</td></tr>
+      <tr><td>jsDelivr, cdnjs, Google Fonts</td><td>प्रोग्राम फाइल र फन्टका सामान्य अनुरोध (तपाईंको कुनै पाठ होइन)</td><td>जाँचक चलाउन र पेज देखाउन</td></tr>
+      <tr><td>GitHub Pages</td><td>पेजका सामान्य अनुरोध</td><td>स्रोतको वेबसाइट यहीँ राखिएको छ</td></tr>
+    </tbody>
+  </table>
+  <p>जुनसुकै वेबसाइटजस्तै, तपाईंको ब्राउजरले सम्पर्क गर्दा यी सेवाले तपाईंको नेटवर्क (IP) ठेगाना र ब्राउजरको प्रकार देख्छन्। त्यसमा तिनकै गोपनीयता नीति लागू हुन्छ।</p>
+
+  <h2>३. खाता बनाउनुभयो भने</h2>
+  <p>साइन इन ऐच्छिक हो र इमेलमा पठाइएको लिंकबाट हुन्छ (पासवर्ड चाहिँदैन)। खाता स्रोतको सर्भर (api.sanzay.com.np, साझा होस्टिङ सेवामा सञ्चालित) मा रहन्छ। यसमा यति रहन्छ:</p>
+  <ul>
+    <li><b>प्रोफाइल:</b> इमेल ठेगाना, र थप्नुभएको भए नाम, विश्वविद्यालय र तह; भाषा; खाता बनेको र पछिल्लो पटक साइन इन गरेको मिति।</li>
+    <li><b>साइन इन भएका ब्राउजर:</b> ब्राउजरको विवरण (जस्तै "Android मा Chrome") र त्यो कहिले साइन इन भयो र पछिल्लो पटक कहिले चल्यो। एउटा साइन इन ३० दिन, वा साइन आउट नगरेसम्म रहन्छ।</li>
+    <li><b>मेरा प्रतिवेदन:</b> हरेक सुरक्षित जाँचका सारांश अंक (शब्द, समानता %, सन्दर्भका समस्याको संख्या आदि), स्रोतको संस्करण, मिति, र जाँचिएको पाठको पहिचान-छाप (SHA-256) मात्र। पहिचान-छापबाट पाठ फेरि बनाउन सकिँदैन। पाठ वा फाइलको नाम राखिँदैन। बढीमा २०० प्रतिवेदन रहन्छन्; पुराना हट्छन्।</li>
+    <li><b>साइन इन लिंक र सीमा:</b> खल्बल्याइएको रूप (ह्यास) मा मात्र राखिन्छन्। लिंक एक पटक, १५ मिनेटसम्म चल्छ र एक दिनभित्र मेटिन्छ। धेरै इमेल पठाउनबाट रोक्ने गणक दुई दिनभित्र मेटिन्छन्।</li>
+  </ul>
+  <p>हामी तपाईंलाई साइन इन लिंक र, खाता मेटाउनुभयो भने, छोटो सूचना मात्र इमेल गर्छौं। समाचारपत्र वा विज्ञापन कहिल्यै होइन।</p>
+  <p><b>तपाईंका विकल्प:</b> <i>प्रोफाइल</i> मा गएर सर्भरमा तपाईंबारे भएका सबै विवरण डाउनलोड (JSON फाइल) गर्न वा खाता मेटाउन सकिन्छ। मेटाउँदा प्रोफाइल, प्रतिवेदन र सबै साइन इन एकैपटक हट्छन्। सर्भरको डाटाबेसको दैनिक ब्याकअप लिइन्छ र ब्याकअप १४ दिन राखिन्छ, त्यसैले मेटिएका विवरण १४ दिनभित्र ब्याकअपबाट पनि हट्छन्।</p>
+  <p>होस्टिङ सेवाले सबै वेब होस्टले जस्तै सामान्य सर्भर लग (IP ठेगाना, समय, माग गरिएको ठेगाना) केही समय राख्छ।</p>
+
+  <h2>४. तपाईंको ब्राउजरमा राखिने कुरा</h2>
+  <p>स्रोतले कुकी प्रयोग गर्दैन। यसले ब्राउजरको local storage मा केही कुरा राख्छ: उज्यालो वा अँध्यारो रोजाइ, र साइन इन भएको बेला साइन इन कुञ्जी र प्रोफाइलको प्रति। साइन आउट गर्दा पछिल्ला दुई हट्छन्। स्रोत छिटो खुलोस् र इन्टरनेटबिना पनि चलोस् भनेर ब्राउजरले प्रोग्राम फाइल पनि राख्छ।</p>
+
+  <h2>५. प्रयोगका सर्तहरू</h2>
+  <ul>
+    <li><b>निःशुल्क र खुला स्रोत।</b> स्रोत निःशुल्क छ र MIT लाइसेन्समा प्रकाशित छ। यो जस्तो छ त्यस्तै दिइएको हो, कुनै ग्यारेन्टीबिना।</li>
+    <li><b>आत्म-जाँच हो, निर्णय होइन।</b> स्रोतले बुझाउनुअघि समस्या भेट्टाएर सच्याउन मद्दत गर्छ। यसले तपाईंको पेपरलाई उल्लेख गरिएका लेख, तपाईंका स्रोत र केही खुला पाठसँग तुलना गर्छ, पूरा इन्टरनेट वा अरू विद्यार्थीका शोधपत्रसँग होइन। त्यसैले यसले नक्कल छुटाउन वा ठीक पाठलाई पनि देखाउन सक्छ। यसको नतिजा चोरी (plagiarism) सम्बन्धी आधिकारिक निर्णय होइन। तपाईंको विश्वविद्यालयको नियम र उपकरणले निर्णय गर्छन्।</li>
+    <li><b>इमानदारीपूर्वक प्रयोग गर्नुहोस्।</b> आफ्नै काम, वा जाँच्ने अनुमति भएको काम जाँच्नुहोस्। नक्कल गरिएको काम लुकाउन स्रोत प्रयोग नगर्नुहोस्।</li>
+    <li><b>सेवाको उचित प्रयोग।</b> स्वचालित साइन अपजस्ता तरिकाले सर्भर वा यसले प्रयोग गर्ने डाटाबेसमा अत्यधिक भार नदिनुहोस्। त्यस्तो प्रयोग हामी सीमित वा बन्द गर्न सक्छौं।</li>
+    <li><b>बाहिरी सेवा।</b> Crossref, OpenAlex, Europe PMC र Wikipedia अरूले चलाउँछन् र कहिलेकाहीँ ढिला वा बन्द हुन्छन्। त्यस्तो बेला केही जाँच छुट्छन् र प्रतिवेदनले त्यो बताउँछ।</li>
+    <li><b>परिवर्तन।</b> यो पेज फेरिए माथिको मिति फेरिन्छ। महत्त्वपूर्ण परिवर्तन GitHub मा परियोजनाको इतिहासमा पनि लेखिन्छन्।</li>
+  </ul>
+
+  <h2>६. सम्पर्क</h2>
+  <p>स्रोत नेपालमा <a href="https://sanzay.com.np" target="_blank" rel="noopener">सन्जय भण्डारी</a> द्वारा निर्मित हो। आफ्नो विवरणबारे प्रश्न भए त्यस साइटमा दिइएको सम्पर्क प्रयोग गर्नुहोस्। स्रोतमा गल्ती भेटे <a href="https://github.com/sanjaygdrrad/shroot/issues" target="_blank" rel="noopener">GitHub मा लेख्नुहोस्</a> (त्यो सार्वजनिक हुन्छ, त्यसैले व्यक्तिगत विवरण नलेख्नुहोस्)।</p>
+  <p><a href="./#ne">← स्रोतमा फर्कनुहोस्</a></p>
+</article>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap"><p>Shroot · स्रोत · <a href="https://github.com/sanjaygdrrad/shroot" target="_blank" rel="noopener">MIT</a></p></div>
+</footer>
+
+<script>
+(function () {
+  // #ne shows the Nepali version, anything else the English one (the same rule as the main page).
+  function show() {
+    var ne = location.hash === '#ne';
+    document.getElementById('doc-en').hidden = ne;
+    document.getElementById('doc-ne').hidden = !ne;
+    document.documentElement.lang = ne ? 'ne' : 'en';
+    document.title = ne ? 'गोपनीयता र सर्तहरू · स्रोत' : 'Privacy and terms · Shroot';
+    document.getElementById('to-en').setAttribute('aria-current', ne ? 'false' : 'page');
+    document.getElementById('to-ne').setAttribute('aria-current', ne ? 'page' : 'false');
+    document.querySelector('.brand').setAttribute('href', ne ? './#ne' : './');
+  }
+  window.addEventListener('hashchange', function () { show(); window.scrollTo(0, 0); });
+  show();
+})();
+</script>
+</body>
+</html>

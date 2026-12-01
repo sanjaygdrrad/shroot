@@ -5,7 +5,7 @@
 const VERSION = '__BUILD__';
 const SHELL = 'shroot-shell-' + VERSION;
 const LIBS = 'shroot-libs-v1';
-const CORE = ['./', 'index.html', 'style.css', 'icons.js', 'strings.js', 'app.js', 'manifest.json', 'icons/icon-192.png'];
+const CORE = ['./', 'index.html', 'style.css', 'icons.js', 'strings.js', 'app.js', 'worker.js', 'privacy.html', 'manifest.json', 'icons/icon-192.png'];
 const LIB_HOSTS = ['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', (e) => {

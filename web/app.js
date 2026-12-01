@@ -26,11 +26,13 @@
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmt = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => (k in o ? o[k] : '{' + k + '}'));
+  // {n} is a value; {n|report|reports} picks a word by it (English plurals: "1 report", "2 reports").
+  const fmt = (s, o) => s.replace(/\{(\w+)\|([^|{}]*)\|([^{}]*)\}/g, (_, k, one, many) => (String(o[k]).trim() === '1' ? one : many))
+    .replace(/\{(\w+)\}/g, (_, k) => (k in o ? o[k] : '{' + k + '}'));
   const MAX_SOURCES = 12;
 
   let lang = 'en';
-  let py = null;
+  let pyReady = false;
   const digits = (x) => (lang === 'ne' ? String(x).replace(/\d/g, (d) => '०१२३४५६७८९'[d]) : String(x));
   const t = (k, o) => fmt(STR[lang][k] || STR.en[k] || k, o || {});
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -54,9 +56,10 @@
     hydrateIcons(document);
     showTheme();
     renderAccount();
+    $$('.privacy-link').forEach((a) => { a.href = 'privacy.html' + (lang === 'ne' ? '#ne' : ''); });
     $('#faq').innerHTML = STR[lang].faq.map(([q, ans]) => '<details><summary>' + esc(q) + '</summary><p>' + esc(ans) + '</p></details>').join('');
     $$('.sources-list').forEach((l) => $$('.source', l).forEach((x, i) => labelSource(x, i)));
-    if (!py && !$('#loading').dataset.failed) $('#loading').textContent = t('loading');
+    if (!pyReady && !$('#loading').dataset.failed) $('#loading').textContent = t('loading');
     if ($('#loading').dataset.failed) $('#loading').textContent = t('load_failed');
     if (push) history.replaceState(null, '', '#' + lang);   // the address carries the choice: reload keeps it, a new visit starts in English
     $('#refs-out').hidden = true; $('#sim-out').hidden = true; $('#paper-out').hidden = true;   // results are in the old language
@@ -82,28 +85,38 @@
   });
 
   // ---------- Python ----------
-  async function boot() {
-    try {
-      py = await loadPyodide();
-      const files = await (await fetch('py/manifest.json')).json();
-      py.FS.mkdirTree('/home/pyodide/shroot');
-      await Promise.all(files.map(async (f) => {
-        py.FS.writeFile('/home/pyodide/shroot/' + f, await (await fetch('py/shroot/' + f)).text());
-      }));
-      py.runPython('import sys, json\nsys.path.insert(0, "/home/pyodide")\nimport shroot.portal as portal');
-      $('#loading').hidden = true;
-      $('#refs-run').disabled = false; $('#sim-run').disabled = false; $('#paper-run').disabled = false;
-      document.documentElement.dataset.ready = '1';
-    } catch (e) {
-      py = null;
-      const l = $('#loading'); l.dataset.failed = '1'; l.textContent = t('load_failed'); l.classList.add('bad');
-      console.error(e);
-    }
+  // The checks run in a background thread (worker.js), so even a long thesis never freezes the page.
+  let worker = null, nextId = 0;
+  const waiting = new Map();
+  function loadFailed(e) {
+    pyReady = false;
+    const l = $('#loading'); l.hidden = false; l.dataset.failed = '1'; l.textContent = t('load_failed'); l.classList.add('bad');
+    if (e) console.error(e);
+    waiting.forEach((w) => w.fail(new Error('checker stopped'))); waiting.clear();
+  }
+  function boot() {
+    try { worker = new Worker('worker.js'); } catch (e) { loadFailed(e); return; }
+    worker.onmessage = (e) => {
+      const m = e.data;
+      if (m.ready) {
+        pyReady = true;
+        $('#loading').hidden = true;
+        $('#refs-run').disabled = false; $('#sim-run').disabled = false; $('#paper-run').disabled = false;
+        document.documentElement.dataset.ready = '1';
+      } else if (m.failed) loadFailed(m.failed);
+      else if (waiting.has(m.id)) {
+        const w = waiting.get(m.id); waiting.delete(m.id);
+        if ('result' in m) w.done(m.result); else w.fail(new Error(m.error));
+      }
+    };
+    worker.onerror = (e) => { e.preventDefault(); loadFailed(e.message || 'worker error'); };
   }
   function call(fn, args) {
-    py.globals.set('_args', py.toPy(args));
-    try { return JSON.parse(py.runPython('json.dumps(portal.' + fn + '(**_args), ensure_ascii=False)')); }
-    finally { py.globals.delete('_args'); }
+    return new Promise((done, fail) => {
+      const id = ++nextId;
+      waiting.set(id, { done, fail });
+      worker.postMessage({ id, fn, args });
+    });
   }
 
   // ---------- 1 · References ----------
@@ -150,14 +163,15 @@
   $('#refs-example').addEventListener('click', () => { $('#refs-text').value = EX[lang].refs; $('#refs-text').focus(); });
   $('#refs-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!py) return;
+    if (!pyReady) return;
     const text = $('#refs-text').value, out = $('#refs-out'), prog = $('#refs-progress'), btn = $('#refs-run');
-    const plan = call('plan_refs', { text }).refs;
+    const plan = (await call('plan_refs', { text })).refs;
     if (!plan.length) { out.hidden = false; out.innerHTML = '<p class="warn">' + esc(t('refs_none')) + '</p>'; return; }
     btn.disabled = true; btn.textContent = t('refs_wait');
     prog.hidden = false;
     const { dois, searches } = await lookupRefs(plan, (d, n) => { prog.textContent = t('refs_progress', { done: digits(d), total: digits(n) }); });
-    try { renderRefs(call('check_refs', { text, dois, searches, lang })); }
+    try { renderRefs(await call('check_refs', { text, dois, searches, lang })); }
+    catch (err) { console.error(err); out.hidden = false; out.innerHTML = '<p class="warn bad">' + esc(t('load_failed')) + '</p>'; }
     finally { prog.hidden = true; btn.disabled = false; btn.textContent = t('refs_run'); }
   });
 
@@ -285,15 +299,18 @@
     $('#draft').focus();
   });
 
-  $('#sim-form').addEventListener('submit', (e) => {
+  $('#sim-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!py) return;
+    if (!pyReady) return;
     const draft = $('#draft').value;
     const sources = $$('.source', $('#sources')).map((el, i) => ({ name: $('.src-name', el).value.trim() || t('source_n', { n: i + 1 }), text: $('.src-text', el).value }))
       .filter((s) => s.text.trim());
     const out = $('#sim-out');
     if (!draft.trim() || !sources.length) { out.hidden = false; out.innerHTML = '<p class="warn">' + esc(t('sim_need')) + '</p>'; return; }
-    renderSim(call('compare_texts', { draft, sources, lang }), sources);
+    const btn = $('#sim-run'); btn.disabled = true;
+    try { renderSim(await call('compare_texts', { draft, sources, lang }), sources); }
+    catch (err) { console.error(err); out.hidden = false; out.innerHTML = '<p class="warn bad">' + esc(t('load_failed')) + '</p>'; }
+    finally { btn.disabled = false; }
   });
 
   function renderSim(r, sources) {
@@ -476,7 +493,7 @@
 
   $('#paper-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!py) return;
+    if (!pyReady) return;
     const text = paperText.value, out = $('#paper-out'), btn = $('#paper-run');
     if (!text.trim()) { paperWarn.hidden = false; paperWarn.classList.add('bad'); paperWarn.textContent = t('paper_need'); return; }
     btn.disabled = true; out.hidden = true;
@@ -484,7 +501,7 @@
     const STEPS = STEPS_ALL.filter((k) => openSearch || k !== 'step_open');
     try {
       steps(STEPS, 0); await nextFrame();
-      const plan = call('plan_paper', { text });
+      const plan = await call('plan_paper', { text });
       steps(STEPS, 1, { done: 0, total: plan.refs.length });
       const { dois, searches } = await lookupRefs(plan.refs, (d, n) => steps(STEPS, 1, { done: d, total: n }));
       steps(STEPS, 2);
@@ -499,7 +516,7 @@
       steps(STEPS, STEPS.length - 1); await nextFrame();
       const extra = $$('.source', $('#paper-sources')).map((el, i) => ({ name: $('.src-name', el).value.trim() || t('source_n', { n: i + 1 }), text: $('.src-text', el).value }))
         .filter((s) => s.text.trim());
-      const rep = call('paper_report', { text, dois, searches, works, extra_sources: extra, lang, docx: paperDocx, wiki_pages: open.wiki_pages, open_works: open.open_works, min_match_words: Number($('#min-match').value) || 0, fulltexts });
+      const rep = await call('paper_report', { text, dois, searches, works, extra_sources: extra, lang, docx: paperDocx, wiki_pages: open.wiki_pages, open_works: open.open_works, min_match_words: Number($('#min-match').value) || 0, fulltexts });
       rep.open_search = { on: openSearch, probes: plan.probes.length, wiki: open.wiki_pages.length, works: open.open_works.length, wikiOk: open.wikiOk, oaOk: open.oaOk };
       steps(STEPS, STEPS.length);
       renderReport(rep, fileLabel.hidden ? '' : paperFileName, await sha256(text));
@@ -891,7 +908,7 @@
 
   async function useSigninCode(code) {
     const r = await api('POST', '/v1/auth/verify', { token: code, lang });
-    if (r.ok && r.session) { session.set(r.session); setUser(r.user); toast(t('signed_in', { email: r.user.email })); }
+    if (r.ok && r.session) { session.set(r.session); setUser(r.user); if (signinDlg.open) signinDlg.close(); toast(t('signed_in', { email: r.user.email })); }
     else openSignin(errText(r.error), true);
   }
   // The link can also be opened in a tab where Shroot is already open: then only the #… part changes.
@@ -981,6 +998,5 @@
     navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Offline support unavailable:', e));
   }
   initAccount();
-  if (typeof loadPyodide === 'function') boot();
-  else { const l = $('#loading'); l.dataset.failed = '1'; l.textContent = t('load_failed'); l.classList.add('bad'); }
+  boot();
 })();

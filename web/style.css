@@ -404,3 +404,22 @@ details[open] > summary::before { transform:none; }
 .del-confirm p { margin:0 0 8px; font-size:.92rem; }
 .run-danger { background:var(--bad); border-color:var(--bad); color:var(--paper); width:auto; margin-top:0; }
 .run-danger:disabled { opacity:.45; cursor:not-allowed; }
+
+/* ---------- Privacy and terms page ---------- */
+.legal .brand { text-decoration:none; }
+.legal .top-actions a { color:var(--link); font-weight:600; text-decoration:none; }
+.legal .top-actions a[aria-current="page"] { color:var(--ink); text-decoration:underline; text-underline-offset:4px; }
+.legal-body { max-width:760px; padding-top:28px; color:var(--text); line-height:1.65; }
+.legal-body h1 { font-family:var(--serif); color:var(--ink); font-size:2rem; margin:0 0 4px; }
+.legal-body h2 { color:var(--ink); font-size:1.2rem; margin:30px 0 8px; }
+.legal-body a { color:var(--link); }
+.legal-date { color:var(--muted); font-size:.92rem; margin:0 0 18px; }
+.legal-short h2 { margin-top:0; }
+.legal-body ul { padding-left:1.2em; }
+.legal-body li { margin:6px 0; }
+.legal-table { width:100%; border-collapse:collapse; font-size:.94rem; display:block; overflow-x:auto; }
+.legal-table th, .legal-table td { text-align:left; vertical-align:top; padding:8px 10px; border-bottom:1px solid var(--line); }
+.legal-table th { color:var(--ink); background:var(--soft); }
+.legal-table td:first-child { font-weight:600; color:var(--ink); }
+.foot-links { margin:6px 0 0; }
+.foot-links a { color:var(--link); }
