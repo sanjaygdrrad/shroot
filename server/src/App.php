@@ -19,6 +19,11 @@ final class App
         return new Auth($this->db(), $this->config, $this->mailer ??= new Mailer((array) ($this->config['mail'] ?? [])), $req->ip);
     }
 
+    private function account(): Account
+    {
+        return new Account($this->db(), $this->mailer ??= new Mailer((array) ($this->config['mail'] ?? [])));
+    }
+
     private function db(): PDO
     {
         return $this->pdo ??= Db::connect($this->config['db']);
@@ -42,6 +47,8 @@ final class App
                     ['POST', '/v1/auth/logout'] => $this->auth($req)->logout($req->header('authorization')),
                     ['GET', '/v1/me'] => $this->signedIn($req, static fn (array $u) => Response::json(['ok' => true, 'user' => Auth::profile($u)])),
                     ['POST', '/v1/me'] => $this->signedIn($req, fn (array $u) => $this->auth($req)->updateProfile($u, $req->json())),
+                    ['GET', '/v1/me/export'] => $this->signedIn($req, fn (array $u) => $this->account()->export($u)),
+                    ['POST', '/v1/me/delete'] => $this->signedIn($req, fn (array $u) => $this->account()->delete($u, $req->json())),
                     ['GET', '/v1/reports'] => $this->signedIn($req, fn (array $u) => (new Reports($this->db()))->list($u)),
                     ['POST', '/v1/reports'] => $this->signedIn($req, fn (array $u) => (new Reports($this->db()))->save($u, $req->json())),
                     ['POST', '/v1/reports/delete'] => $this->signedIn($req, fn (array $u) => (new Reports($this->db()))->delete($u, $req->json())),

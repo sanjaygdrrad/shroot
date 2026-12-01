@@ -37,4 +37,33 @@ final class Emails
             . '<p style="font-size:13px;color:#66727c">— ' . $e($t['sign']) . '</p></div></body></html>';
         return [$t['subject'], $text, $html];
     }
+
+    /** @return array{0: string, 1: string, 2: string} The notice after an account is deleted. */
+    public static function deleted(string $lang, int $reports): array
+    {
+        $t = $lang === 'ne' ? [
+            'subject' => 'तपाईंको स्रोत खाता मेटियो',
+            'hello'   => 'नमस्ते,',
+            'body'    => 'तपाईंको स्रोत (Shroot) खाता, ' . strtr((string) $reports, ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९']) . " वटा प्रतिवेदनको सारांश र साइन इन भएका सबै ब्राउजर मेटिए। अब हामीसँग तपाईंको कुनै विवरण छैन।",
+            'again'   => 'स्रोतका सबै जाँच खाताबिना पहिलेजस्तै निःशुल्क चल्छन्। फेरि साइन इन गर्नुभयो भने नयाँ खाता बन्छ।',
+            'ignore'  => 'यो तपाईंले गर्नुभएको होइन भने तपाईं साइन इन रहेको कुनै ब्राउजरबाट अरू कसैले गरेको हो। तपाईंको लेख कहिल्यै राखिएको थिएन, त्यसैले त्यसको केही पनि बाहिरिएको छैन।',
+            'sign'    => 'स्रोत · निःशुल्क शोधपत्र आत्म-जाँच',
+        ] : [
+            'subject' => 'Your Shroot account was deleted',
+            'hello'   => 'Hello,',
+            'body'    => "Your Shroot account, its {$reports} report summaries and every signed-in browser have been deleted. We no longer hold anything about you.",
+            'again'   => 'All Shroot checks still work for free without an account. If you sign in again, a new account is created.',
+            'ignore'  => "If you didn't do this, someone used a browser where you were still signed in. Your writing was never stored, so none of it was exposed.",
+            'sign'    => 'Shroot · free thesis self-check',
+        ];
+        $e = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+        $text = "{$t['hello']}\n\n{$t['body']}\n\n{$t['again']}\n\n{$t['ignore']}\n\n— {$t['sign']}\n";
+        $html = '<!doctype html><html lang="' . ($lang === 'ne' ? 'ne' : 'en') . '"><body style="margin:0;padding:24px;'
+            . 'font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#1f2933;background:#ffffff">'
+            . '<div style="max-width:480px;margin:0 auto">'
+            . '<p>' . $e($t['hello']) . '</p><p>' . $e($t['body']) . '</p><p>' . $e($t['again']) . '</p>'
+            . '<p style="font-size:13px;color:#66727c">' . $e($t['ignore']) . '</p>'
+            . '<p style="font-size:13px;color:#66727c">— ' . $e($t['sign']) . '</p></div></body></html>';
+        return [$t['subject'], $text, $html];
+    }
 }

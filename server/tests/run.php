@@ -188,6 +188,46 @@ $pdo->exec("DELETE FROM users WHERE email = 'bina@example.org'");
 check('deleting an account deletes its reports and sessions', (int) $pdo->query(
     "SELECT COUNT(*) FROM sessions s LEFT JOIN users u ON u.id = s.user_id WHERE u.id IS NULL")->fetchColumn() === 0);
 
+echo "Download my data and delete my account\n";
+$chandra = $signIn('Chandra@Example.org');
+$post('/v1/me', ['name' => 'Chandra Rai', 'university' => 'Pokhara University', 'level' => 'master', 'lang' => 'ne'], $chandra);
+$post('/v1/reports', $summary, $chandra);
+$post('/v1/reports', ['similarity' => 3.5] + $summary, $chandra);
+$chandraPhone = $signIn('chandra@example.org');
+check('export needs sign-in', $get('/v1/me/export')->status === 401);
+$r = $get('/v1/me/export', $chandra);
+$x = $r->data['export'] ?? [];
+check('export has the profile', $r->status === 200 && ($x['account']['email'] ?? '') === 'chandra@example.org'
+    && $x['account']['name'] === 'Chandra Rai' && $x['account']['language'] === 'ne' && str_ends_with((string) $x['account']['created_at'], 'Z'));
+check('export has every report', count($x['reports'] ?? []) === 2 && $x['reports'][0]['similarity'] === 3.5);
+check('export lists both signed-in browsers, marking this one', count($x['signed_in_browsers'] ?? []) === 2
+    && count(array_filter($x['signed_in_browsers'], static fn ($s) => $s['this_browser'])) === 1);
+$json = json_encode($x);
+check('export has no internal ids or hashes', !preg_match('/"(user_id|id|token_hash|session_id)":\s*\d/', $json)
+    && !preg_match('/[0-9a-f]{64}/', str_replace(str_repeat('a1', 32), '', $json)));
+check("another student's export doesn't include them", !str_contains(json_encode($get('/v1/me/export', $asha)->data), 'chandra'));
+
+check('delete needs sign-in', $post('/v1/me/delete', ['confirm_email' => 'chandra@example.org'])->status === 401);
+check('delete refused without the email typed', $post('/v1/me/delete', [], $chandra)->status === 422);
+check('delete refused with a different email', $post('/v1/me/delete', ['confirm_email' => 'asha@example.org'], $chandra)->status === 422
+    && (int) $pdo->query("SELECT COUNT(*) FROM users WHERE email = 'chandra@example.org'")->fetchColumn() === 1);
+$post('/v1/auth/request', ['email' => 'chandra@example.org']);          // an unused link waiting
+$r = $post('/v1/me/delete', ['confirm_email' => '  CHANDRA@example.org '], $chandra);
+check('delete works with the email typed (any case, spaces)', $r->status === 200 && $r->data['deleted'] === ['reports' => 2, 'signed_in_browsers' => 2]);
+$left = static fn (string $q): int => (int) $pdo->query($q)->fetchColumn();
+check('nothing left: user, reports, sessions, sign-in links', $left("SELECT COUNT(*) FROM users WHERE email = 'chandra@example.org'") === 0
+    && $left('SELECT COUNT(*) FROM reports r LEFT JOIN users u ON u.id = r.user_id WHERE u.id IS NULL') === 0
+    && $left('SELECT COUNT(*) FROM sessions s LEFT JOIN users u ON u.id = s.user_id WHERE u.id IS NULL') === 0
+    && $left("SELECT COUNT(*) FROM login_tokens WHERE email = 'chandra@example.org'") === 0);
+check('the other browser is signed out too', $get('/v1/me', $chandraPhone)->status === 401 && $get('/v1/me/export', $chandra)->status === 401);
+$mail = $lastMail();
+check('a notice email is sent in their language', str_contains($mail, 'chandra@example.org') && str_contains($mail, 'खाता, २ वटा प्रतिवेदनको सारांश')
+    && str_contains($mail, 'मेटिए'));
+check("other students' data is untouched", $left("SELECT COUNT(*) FROM users WHERE email = 'asha@example.org'") === 1
+    && $left("SELECT COUNT(*) FROM reports r JOIN users u ON u.id = r.user_id WHERE u.email = 'asha@example.org'") === 200);
+$pdo->exec('DELETE FROM rate_limits');                                // the test used up this hour's sign-in links
+check('signing in again makes a fresh, empty account', ($get('/v1/reports', $signIn('chandra@example.org'))->data['reports'] ?? null) === []);
+
 array_map('unlink', glob($outbox . '/*.eml') ?: []);
 @rmdir($outbox);
 
